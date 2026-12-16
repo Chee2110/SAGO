@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide Hướng Dẫn Chi Tiết Từng Trang, Từng Nút &amp; Luồng SAGO</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      background: radial-gradient(circle at 50% 20%, #1E293B 0%, #0F172A 100%);
+      color: #0F172A;
+      overflow: hidden;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==================== CHỮ MÀU ĐỎ NỔI BẬT CHO NÚT & RÀNG BUỘC QUAN TRỌNG ==================== */
+    .red {
+      color: #DC2626;
+      font-weight: 700;
+    }
+    .red-tag {
+      display: inline-block;
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FCA5A5;
+      padding: 0px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .btn-tag {
+      display: inline-block;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #93C5FD;
+      padding: 0px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    /* ==================== THANH ĐẦU TRANG GỌN (44PX) ==================== */
+    .deck-header {
+      height: 44px;
+      background: rgba(15, 23, 42, 0.97);
+      border-bottom: 1.5px solid rgba(59, 130, 246, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      color: #F8FAFC;
+      z-index: 50;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #1D4ED8, #0284C7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #FFFFFF;
+      border: 1px solid #93C5FD;
+    }
+    .brand-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+    .brand-sub {
+      font-size: 13px;
+      color: #93C5FD;
+      font-weight: 700;
+      font-style: italic;
+      margin-left: 6px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slide-counter-pill {
+      background: rgba(220, 38, 38, 0.22);
+      border: 1px solid #F87171;
+      color: #FCA5A5;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .action-btn {
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid #475569;
+      padding: 4px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .action-btn:hover {
+      background: #2563EB;
+      border-color: #60A5FA;
+    }
+
+    /* ==================== THANH TIẾN ĐỘ (3PX) ==================== */
+    .progress-track {
+      height: 3px;
+      width: 100%;
+      background: rgba(51, 65, 85, 0.6);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #DC2626, #2563EB, #38BDF8);
+      width: 6.25%;
+      transition: width 0.25s ease;
+    }
+
+    /* ==================== KHUNG SÂN KHẤU SLIDE CHÍNH (VỪA KHÍT 100% KHÔNG CUỘN) ==================== */
+    .stage-container {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 99px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 56px;
+    }
+
+    .side-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 74px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #FFFFFF;
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 40;
+      transition: all 0.18s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+    .side-arrow:hover:not(:disabled) {
+      background: #2563EB;
+      border-color: #93C5FD;
+      transform: translateY(-50%) scale(1.06);
+    }
+    .side-arrow:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+    .side-arrow.left { left: 8px; }
+    .side-arrow.right { right: 8px; }
+
+    /* Từng trang Slide — KHÓA CUỘN DỌC (overflow: hidden) */
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1580px;
+      height: 100%;
+      background: #FFFFFF;
+      border-radius: 14px;
+      border: 2px solid #94A3B8;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+      padding: 12px 20px;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      animation: slideFadeIn 0.2s ease-out;
+    }
+    .slide.active {
+      display: flex;
+    }
+    @keyframes slideFadeIn {
+      from { opacity: 0; transform: translateX(12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Đầu mỗi Slide */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px double #94A3B8;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .slide-top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .page-badge {
+      background: linear-gradient(135deg, #B91C1C, #991B1B);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 3px 12px;
+      border-radius: 5px;
+      white-space: nowrap;
+      border: 1px solid #FCA5A5;
+    }
+    .slide-main-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0F172A;
+      line-height: 1.18;
+    }
+    .route-pill {
+      background: #0F172A;
+      color: #7DD3FC;
+      border: 1px solid #38BDF8;
+      padding: 3px 11px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* Bố cục 2 cột: Cột trái (Ảnh Demo + Bảng Danh Mục Nút Bấm) & Cột phải (3 Hộp Chức Năng, Ràng Buộc, Luồng) */
+    .slide-body {
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+      align-items: stretch;
+    }
+
+    /* Cột trái chia 2 tầng: Ảnh chụp màn hình (54%) + Bảng Giải Nghĩa Từng Nút Bấm (46%) */
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      height: 100%;
+    }
+    .demo-frame {
+      background: #F8FAFC;
+      border: 1.5px solid #94A3B8;
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      flex: 1.12;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .demo-frame img {
+      width: 100%;
+      height: calc(100% - 18px);
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      cursor: zoom-in;
+    }
+    .demo-caption {
+      margin-top: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      font-style: italic;
+      color: #334155;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* Bảng giải nghĩa chi tiết từng nút bấm ngay dưới ảnh */
+    .button-map-box {
+      background: #FFFBEB;
+      border: 1.5px solid #FCD34D;
+      border-left: 5px solid #D97706;
+      border-radius: 10px;
+      padding: 7px 11px;
+      flex: 0.92;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .button-map-box h3 {
+      font-size: 13.8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #92400E;
+      margin-bottom: 4px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      font-size: 13px;
+      line-height: 1.32;
+      color: #0F172A;
+    }
+    .btn-item {
+      background: #FFFFFF;
+      border: 1px solid #FDE68A;
+      border-radius: 6px;
+      padding: 3px 7px;
+    }
+
+    /* Cột hướng dẫn bên phải — 3 hộp vừa khít */
+    .guide-column {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 0;
+      height: 100%;
+      justify-content: space-between;
+    }
+    .info-card {
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-left: 5px solid #1D4ED8;
+      border-radius: 10px;
+      padding: 7px 12px;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .info-card.constraint {
+      border-left-color: #DC2626;
+      background: #FEF2F2;
+      border-color: #FECACA;
+    }
+    .info-card.dataflow {
+      border-left-color: #047857;
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+    }
+    .info-card h3 {
+      font-size: 14.2px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+      margin-bottom: 3px;
+      color: #1E3A8A;
+    }
+    .info-card.constraint h3 { color: #B91C1C; }
+    .info-card.dataflow h3 { color: #065F46; }
+
+    .info-card ul {
+      padding-left: 18px;
+      font-size: 13.8px;
+      line-height: 1.36;
+      color: #0F172A;
+    }
+    .info-card li {
+      margin-bottom: 2px;
+    }
+    .info-card li:last-child {
+      margin-bottom: 0;
+    }
+    .info-card b {
+      color: #0F172A;
+      font-weight: 700;
+    }
+    code {
+      font-family: 'Times New Roman', Times, serif;
+      background: #E2E8F0;
+      color: #0F172A;
+      padding: 0px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .flow-badge {
+      display: inline-block;
+      background: #1E40AF;
+      color: #FFFFFF;
+      padding: 0px 7px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin: 0 1px;
+    }
+
+    /* Bố cục cho Trang 1 & Trang 16 */
+    .architecture-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .arch-step {
+      background: linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 100%);
+      border: 1.5px solid #93C5FD;
+      border-radius: 9px;
+      padding: 8px 11px;
+    }
+    .arch-step-num {
+      display: inline-block;
+      background: #1D4ED8;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 1px 8px;
+      border-radius: 4px;
+      margin-bottom: 3px;
+    }
+    .arch-step h4 {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #1E3A8A;
+      margin-bottom: 3px;
+    }
+    .arch-step p {
+      font-size: 13.5px;
+      line-height: 1.34;
+      color: #0F172A;
+    }
+
+    .big-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.6px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1.5px solid #94A3B8;
+      flex: 1;
+    }
+    .big-table th {
+      background: #0F172A;
+      color: #FFFFFF;
+      text-align: left;
+      padding: 6px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border-right: 1px solid #334155;
+    }
+    .big-table td {
+      padding: 5px 10px;
+      border-bottom: 1px solid #CBD5E1;
+      border-right: 1px solid #E2E8F0;
+      color: #0F172A;
+      line-height: 1.32;
+      vertical-align: middle;
+    }
+    .big-table tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+    .col-stt { width: 42px; }
+    .col-bind { width: 240px; }
+    .col-src { width: 170px; }
+    .col-dst { width: 170px; }
+    .col-mod { width: 210px; }
+    .col-in { width: 230px; }
+    .col-out { width: 230px; }
+
+    /* ==================== THANH ĐIỀU HƯỚNG SỐ TRANG 1..16 (52PX) ==================== */
+    .deck-footer {
+      height: 52px;
+      background: rgba(15, 23, 42, 0.97);
+      border-top: 1.5px solid rgba(59, 130, 246, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 50;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1D4ED8;
+      color: #FFFFFF;
+      border: 1px solid #60A5FA;
+      padding: 6px 15px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: #1E40AF;
+    }
+    .nav-btn:disabled {
+      background: #1E293B;
+      border-color: #334155;
+      color: #64748B;
+      cursor: not-allowed;
+    }
+
+    .page-numbers {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .page-num-btn {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 7px;
+      border-radius: 6px;
+      background: #1E293B;
+      border: 1.5px solid #475569;
+      color: #E2E8F0;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .page-num-btn:hover {
+      background: #334155;
+      color: #FFFFFF;
+      border-color: #60A5FA;
+    }
+    .page-num-btn.active {
+      background: linear-gradient(135deg, #DC2626, #1D4ED8);
+      border-color: #FCA5A5;
+      color: #FFFFFF;
+      transform: scale(1.08);
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.45);
+    }
+
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96%;
+      max-height: 94%;
+      border-radius: 14px;
+      border: 2px solid #60A5FA;
+    }
+
+    @media print {
+      @page { size: landscape; margin: 8mm; }
+      html, body {
+        width: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+        background: #FFFFFF !important;
+      }
+      .deck-header, .progress-track, .deck-footer, .side-arrow, .lightbox {
+        display: none !important;
+      }
+      .stage-container {
+        position: static !important;
+        height: auto !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      .slide {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        box-shadow: none !important;
+        margin-bottom: 12px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- THANH HEADER TRÊN CÙNG -->
+  <header class="deck-header">
+    <div class="brand-group">
+      <div class="brand-logo">SG</div>
+      <span class="brand-title">SAGO • CẨM NANG HƯỚNG DẪN CHI TIẾT TỪNG TRANG, TỪNG NÚT BẤM, TỪNG CHỨC NĂNG &amp; LUỒNG DỮ LIỆU</span>
+      <span class="brand-sub">(Bấm vào ảnh để phóng to • Chữ đỏ = Ràng buộc bắt buộc • Nhãn xanh = Nút bấm)</span>
+    </div>
+    <div class="header-actions">
+      <span class="slide-counter-pill" id="slideCounterText">TRANG 1 / 16</span>
+      <button type="button" class="action-btn" onclick="toggleFullScreen()">⛶ Toàn màn hình</button>
+      <button type="button" class="action-btn" onclick="window.print()">🖨️ Xuất PDF</button>
+    </div>
+  </header>
+
+  <!-- THANH TIẾN ĐỘ -->
+  <div class="progress-track">
+    <div class="progress-fill" id="progressBar"></div>
+  </div>
+
+  <!-- SÂN KHẤU CHỨA 16 TRANG SLIDE CHI TIẾT (KHÔNG CUỘN DỌC) -->
+  <main class="stage-container">
+    <button type="button" class="side-arrow left" id="sidePrevBtn" onclick="prevSlide()" title="Trang trước (Phím mũi tên Trái)">❮</button>
+
+    <!-- ==================== TRANG 1: KIẾN TRÚC TỔNG THỂ & LUỒNG KHÉP KÍN ==================== -->
+    <section class="slide active" data-index="0">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 1 / 16</span>
+          <h1 class="slide-main-title">Kiến Trúc Tổng Thể: <span class="red">Luồng Dữ Liệu Khép Kín 9 Phòng Ban</span> &amp; <span class="red">Mối Liên Kết Giữa Các Trang</span></h1>
+        </div>
+        <span class="route-pill">Sơ Đồ Tổng Quan Toàn Hệ Thống</span>
+      </div>
+
+      <div class="architecture-grid">
+        <div class="arch-step">
+          <span class="arch-step-num">GIAI ĐOẠN 1 • CẤU HÌNH GỐC</span>
+          <h4>Cài Đặt Hệ Thống (/settings)</h4>
+          <p>• Thiết lập <span class="red">Trọng lượng riêng (Kg/Tấm)</span>, ngưỡng tồn kho tối thiểu, công thức tính giá gia công, trần nợ và phân quyền 8 chức vụ.<br>👉 <b>Truyền thông số chuẩn sang toàn bộ các trang nghiệp vụ.</b></p>
+        </div>
+        <div class="arch-step">
+          <span class="arch-step-num">GIAI ĐOẠN 2 • KINH DOANH</span>
+          <h4>Khách Hàng &amp; Báo Giá (/crm)</h4>
+          <p>• Quản lý hồ sơ khách hàng, hạng đại lý, <span class="red">Hạn mức công nợ tối đa</span>.<br>• Đọc bản vẽ lập Báo giá dự toán tự động.<br>👉 <b>Bấm <span class="btn-tag">Chuyển thành Đơn hàng</span> truyền thẳng sang trang Đơn hàng.</b></p>
+        </div>
+        <div class="arch-step">
+          <span class="arch-step-num">GIAI ĐOẠN 3 • KHO &amp; SẢN XUẤT</span>
+          <h4>Đơn Hàng → Kho → Xưởng</h4>
+          <p>• Duyệt đơn tự động <span class="red">Giữ chỗ vật tư trong Kho</span>.<br>• Phát hành <span class="red">Lệnh sản xuất</span> xuống Xưởng &amp; Bản vẽ Kỹ thuật.<br>👉 <b>Kiểm định <span class="red-tag">Đạt chuẩn</span> mới được nhập kho thành phẩm &amp; báo giao.</b></p>
+        </div>
+        <div class="arch-step">
+          <span class="arch-step-num">GIAI ĐOẠN 4 • VẬN TẢI &amp; KẾ TOÁN</span>
+          <h4>Đội Xe → Tài Chính → Mở Hạn Mức</h4>
+          <p>• Ghép chuyến theo <span class="red">Tải trọng xe</span>, theo dõi trên Bản đồ Thế giới 3D, lấy <span class="red">Chữ ký nhận hàng</span>.<br>• Kế toán <span class="red">Đối soát 3 bước</span>, thu tiền &amp; tự động hoàn trả hạn mức mua hàng.</p>
+        </div>
+      </div>
+
+      <table class="big-table">
+        <thead>
+          <tr>
+            <th class="col-stt">STT</th>
+            <th class="col-bind">Tên Nhóm Menu Trên Phần Mềm</th>
+            <th class="col-src">Các Trang Thành Phần (Đường dẫn)</th>
+            <th class="col-dst">Trang Nhận Dữ Liệu Kế Tiếp</th>
+            <th>Nút Bấm Kích Hoạt Luồng &amp; Ràng Buộc Kiểm Soát Tự Động (Chữ Đỏ)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>01</b></td>
+            <td><b>Trung tâm Điều hành</b></td>
+            <td><code>/</code> • <code>/dashboard</code> • <code>/copilot</code> • <code>/chat</code></td>
+            <td>Mọi phân hệ (9 Phòng ban)</td>
+            <td>Nhận sự kiện thời gian thực từ mọi trang: <span class="red">Hiện thông báo nổi 5 giây trên tòa nhà 3D rồi cộng +1</span>; bấm <span class="btn-tag">Xử lý ngay</span> để điều phối 1 chạm.</td>
+          </tr>
+          <tr>
+            <td><b>02</b></td>
+            <td><b>Khách hàng &amp; Quản lý Đơn hàng</b></td>
+            <td><code>/crm/customers</code> • <code>/crm/quotes</code> • <code>/orders</code></td>
+            <td><code>/inventory</code> &amp; <code>/manufacturing</code></td>
+            <td>Bấm <span class="btn-tag">Duyệt Đơn Hàng</span>: Kiểm tra <span class="red">Nợ hiện tại + Đơn mới &le; Trần nợ</span> và <span class="red">Tự động khóa giữ chỗ vật tư trong Kho</span>.</td>
+          </tr>
+          <tr>
+            <td><b>03</b></td>
+            <td><b>Sản xuất, Kỹ thuật &amp; Chất lượng</b></td>
+            <td><code>/drawings</code> • <code>/manufacturing</code> • <code>/quality</code></td>
+            <td><code>/inventory</code> &amp; <code>/maintenance</code></td>
+            <td>Bấm <span class="btn-tag">Hoàn thành &amp; Kiểm định</span>: <span class="red">Bắt buộc Phiếu kiểm định Đạt chuẩn</span> mới cộng tồn kho Thành phẩm; nếu máy hỏng bấm <span class="btn-tag">Báo sự cố</span>.</td>
+          </tr>
+          <tr>
+            <td><b>04</b></td>
+            <td><b>Kho vận, Mua hàng &amp; Đội xe</b></td>
+            <td><code>/inventory</code> • <code>/procurement</code> • <code>/trips</code></td>
+            <td><code>/trips/pod</code> &amp; <code>/finance</code></td>
+            <td>Bấm <span class="btn-tag">Xác nhận Xuất bến</span> (<span class="red">Khối lượng đơn &le; Tải trọng xe</span>) và bấm <span class="btn-tag">Ký nhận Giao hàng</span> (<span class="red">Bắt buộc ảnh chụp + chữ ký</span>).</td>
+          </tr>
+          <tr>
+            <td><b>05</b></td>
+            <td><b>Tài chính, Báo cáo &amp; Hệ thống</b></td>
+            <td><code>/finance</code> • <code>/finance/scf</code> • <code>/settings</code></td>
+            <td><code>/crm/customers</code> &amp; Toàn hệ thống</td>
+            <td>Bấm <span class="btn-tag">Đối soát 3 bước &amp; Thu tiền</span>: Khớp <span class="red">Đơn hàng = Phiếu xuất = Biên bản giao</span> → Tự động giảm nợ &amp; mở khóa đơn mới cho khách.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ==================== TRANG 2: KHUNG GIAO DIỆN CHUNG, MENU TRÁI, HEADER & HỒ SƠ CÁ NHÂN ==================== -->
+    <section class="slide" data-index="1">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 2 / 16</span>
+          <h1 class="slide-main-title">Khung Điều Hướng Chung: <span class="red">Menu Trái, Thanh Tab Trên, Thông Báo &amp; Hồ Sơ Chữ Ký Số</span></h1>
+        </div>
+        <span class="route-pill">Mọi trang + Đường dẫn: /profile &amp; /notifications</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_01_3d_campus.png" alt="Khung giao diện điều hướng chung SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Khung điều hướng cố định gồm: Thanh Menu Trái (4 nhóm), Thanh Tab Trên và Góc Tài Khoản</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Trên Thanh Menu &amp; Thanh Đầu Trang</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Nút Thu gọn Menu (&lt;)</span>: Thu nhỏ thanh menu trái thành cột biểu tượng gọn gàng để mở rộng không gian làm việc.</div>
+              <div class="btn-item"><span class="btn-tag">Các Tab Ngang Trên Cùng</span>: Tự động liệt kê toàn bộ trang con của phân hệ đang chọn để chuyển trang trong 1 chạm.</div>
+              <div class="btn-item"><span class="btn-tag">Ô Tìm kiếm Toàn cục (🔍)</span>: Gõ mã đơn hàng, biển số xe, mã vật tư hoặc tên khách hàng để nhảy thẳng tới hồ sơ đó.</div>
+              <div class="btn-item"><span class="btn-tag">Quả Chuông Cảnh Báo (🔔)</span>: Hiển thị số cảnh báo chưa đọc; bấm <span class="red">Đánh dấu đã đọc</span> hoặc bấm vào tin để mở trang xử lý.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Chức năng Trang Hồ Sơ Cá Nhân &amp; Chữ Ký Số (/profile)</h3>
+            <ul>
+              <li>Bấm vào <b>Tên người dùng / Ảnh đại diện</b> ở góc dưới menu trái hoặc góc phải trên để mở trang <b>Hồ sơ Cá nhân &amp; Ủy quyền Phê duyệt (<code>/profile</code>)</b>.</li>
+              <li><b>Nút <span class="btn-tag">Cập nhật Chữ ký số mẫu</span></b>: Tải ảnh chữ ký tay hoặc cấu hình chữ ký số cá nhân để tự động đóng dấu khi bạn bấm duyệt Báo giá, Đơn mua hàng hoặc Phiếu xuất kho.</li>
+              <li><b>Nút <span class="btn-tag">Bật Ủy quyền Phê duyệt (Khi đi công tác)</span></b>: Chọn người nhận ủy quyền và khoảng thời gian từ ngày – đến ngày để không làm tắc nghẽn luồng duyệt đơn.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Phân quyền &amp; Bảo mật Phiên đăng nhập (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Hiển thị theo Vai trò</span>: Nhân viên thuộc phòng ban nào chỉ nhìn thấy các nút phê duyệt của phòng ban đó (8 vai trò được thiết lập tại trang Quản trị).</li>
+              <li><span class="red">Ràng buộc Ủy quyền Có Thời hạn</span>: Khi bật ủy quyền, mọi thao tác duyệt của người được ủy quyền đều ghi rõ <span class="red-tag">Ký thay theo ủy quyền</span> vào Nhật ký hệ thống.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Thanh Điều Hướng &amp; Chuông Thông Báo</h3>
+            <ul>
+              <li><b>Luồng Cảnh báo tức thời</b>: Khi bất kỳ trang nào phát sinh sự cố (Đơn trễ, Tồn kho chạm đáy, Xe lệch tuyến) → Đẩy thông báo đỏ lên <span class="flow-badge">Quả Chuông (🔔)</span> và trang <span class="flow-badge">/notifications</span>.</li>
+              <li><b>Luồng Chữ ký số</b>: Chữ ký lưu tại <span class="flow-badge">/profile</span> tự động truyền sang mẫu in PDF tại <span class="flow-badge">/crm/quotes</span>, <span class="flow-badge">/orders</span> và <span class="flow-badge">/procurement</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 3: BẢN ĐỒ ĐIỀU HÀNH NHÀ MÁY 3D (/) ==================== -->
+    <section class="slide" data-index="2">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 3 / 16</span>
+          <h1 class="slide-main-title">Bản Đồ Điều Hành Nhà Máy 3D: <span class="red">Kéo Thả Phòng Ban, Lưới Hình Vuông &amp; Ngăn Kéo Tác Nghiệp</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: / (Trang chủ Điều hành)</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_01_3d_campus.png" alt="Bản đồ 3D 9 Phòng ban SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Sân khấu 3D 9 Phòng ban kết nối bằng 12 đường nét đứt tạo thành 4 hình vuông đồng đều</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Chi Tiết Từng Nút Bấm Trên Bản Đồ 3D</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Đơn hàng mới</span>: Mô phỏng phát sinh đơn hàng mới tại Phòng Kinh doanh (hiện thẻ nổi 5 giây rồi cộng +1).</div>
+              <div class="btn-item"><span class="btn-tag">⚡ Tác vụ phòng ban</span>: Phát sự kiện tác vụ ngẫu nhiên giữa các phòng ban để kiểm tra luồng thông báo.</div>
+              <div class="btn-item"><span class="btn-tag">Mặc định</span>: Xuất hiện khi bạn đã kéo thả đổi chỗ các tòa nhà; bấm vào để trả 9 phòng ban về vị trí gốc.</div>
+              <div class="btn-item"><span class="btn-tag">GIS</span> / <span class="btn-tag">Đóng - Chi tiết</span>: Chuyển sang Bản đồ Vệ tinh Toàn cầu hoặc đóng/mở ngăn kéo bên phải.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Thao tác Từng Chức năng trên Sân khấu 3D</h3>
+            <ul>
+              <li><b>Kéo thả hoán đổi vị trí phòng ban</b>: Nhấn giữ chuột trái vào bất kỳ tòa nhà 3D nào và thả vào vị trí tòa nhà khác để đổi chỗ.</li>
+              <li><b>Ngăn kéo bên phải (2 Tab chuyển đổi)</b>:
+                <br>• <b>Tab <span class="btn-tag">Theo Phòng Ban</span></b>: Xem 3 chỉ số của phòng đang chọn, danh sách công việc, bộ lọc <b>Line màu (<span class="red">Đỏ</span> / Vàng / Xanh)</b>, nút <span class="btn-tag">✓ Hoàn thành / ↺ Bật lại</span> dây bàn giao và nút <span class="btn-tag">Mở phân hệ ↗</span>.
+                <br>• <b>Tab <span class="btn-tag">Theo Đơn Hàng</span></b>: Chọn mã đơn (<code>#409</code>, <code>#412</code>...) để xem lộ trình 6 khâu trên sơ đồ.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Kích thước theo Vị trí Ô &amp; Quy tắc 5 Giây (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Kích thước theo Ô vị trí</span>: Khi phòng ban chuyển đến vị trí ô nào thì <b>tự động nhận kích thước chuẩn của ô vị trí đó</b> (ô trung tâm lớn nhất, các ô xung quanh cân đối) và lưu vào bộ nhớ trình duyệt.</li>
+              <li><span class="red">Ràng buộc 12 Đường nối Hình vuông</span>: Các đường nối chỉ vẽ giữa các ô kề cạnh nhau tạo thành 4 hình vuông đồng đều, không vẽ đường chéo gây rối.</li>
+              <li><span class="red">Quy tắc Thông báo 5 Giây → +1</span>: Sự kiện mới hiện thẻ chi tiết đúng <span class="red-tag">5 giây</span> rồi tự thu gọn vào số đếm <code>+1, +2</code>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Giữa Bản Đồ 3D &amp; 9 Phân Hệ</h3>
+            <ul>
+              <li><b>Nhận dữ liệu vào</b>: Mọi thao tác tại các trang <code>/orders</code>, <code>/manufacturing</code>, <code>/inventory</code>, <code>/trips</code> đều bắn tín hiệu về Bản đồ 3D qua <code>emitDeptActivity</code>.</li>
+              <li><b>Truyền dữ liệu ra</b>: Bấm nút <span class="btn-tag">Mở phân hệ ↗</span> hoặc bấm đúp vào tòa nhà 3D sẽ điều hướng thẳng tới trang nghiệp vụ của phòng ban đó.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 4: GIÁM SÁT VẬN HÀNH & BẢN ĐỒ ĐỘI XE TOÀN CẦU 3D (/dashboard) ==================== -->
+    <section class="slide" data-index="3">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 4 / 16</span>
+          <h1 class="slide-main-title">Trung Tâm Giám Sát &amp; Định Vị Đội Xe 3D: <span class="red">Nền Trắng Sáng &amp; Quy Mô Cả Thế Giới</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /dashboard &amp; /?view=overview</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_02_control_tower.png" alt="Trang Giám sát Đội xe 3D Toàn cầu" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Giao diện Giám sát Đội xe 3D Nền Trắng Thoáng Mát hỗ trợ thu phóng từ Cụm Nhà Máy ra Cả Thế Giới</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Điều Khiển Trên Bản Đồ Toàn Cầu 3D</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">📍 Cụm Nhà Máy</span> / <span class="btn-tag">🇻🇳 Toàn Việt Nam</span> / <span class="btn-tag">🌍 Cả Thế Giới</span>: Bay nhanh giữa 3 cấp quy mô bản đồ.</div>
+              <div class="btn-item"><span class="btn-tag">✨ Nền Trắng 3D</span> / <span class="btn-tag">🗺️ Giao thông</span> / <span class="btn-tag">🛰️ Vệ tinh</span>: Đổi lớp nền bản đồ sáng rõ.</div>
+              <div class="btn-item"><span class="btn-tag">Nút 3D</span> / <span class="btn-tag">Radar</span> / <span class="btn-tag">Tuyến đường</span>: Bật/tắt góc nghiêng 3D nổi khối, vòng quét và tuyến hàng hải.</div>
+              <div class="btn-item"><span class="btn-tag">Chọn nhanh xe (51C-889.12...)</span>: Khóa mục tiêu vào xe tải, xem tốc độ, tải trọng và giờ đến dự kiến.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Chi tiết Chức năng trên Trang Giám sát (/dashboard)</h3>
+            <ul>
+              <li><b>Thanh lọc đầu trang</b>: Chọn kỳ dữ liệu (<span class="btn-tag">Hôm nay</span> / <span class="btn-tag">7 ngày</span> / <span class="btn-tag">Tháng này</span>), lọc theo từng Nhà máy/Kho, bấm <span class="btn-tag">Xuất Báo cáo</span> (tải file CSV &amp; bản in A4).</li>
+              <li><b>5 Thẻ Chỉ số 3D Nền Trắng</b>: Bấm vào từng thẻ (Tổng đơn hàng, Cảnh báo trễ hẹn, Hiệu suất máy xưởng, Giao hàng đúng hẹn, Tồn kho thép) để nhảy thẳng tới trang chi tiết.</li>
+              <li><b>Bản đồ Toàn cầu (`Z=2` đến `Z=18`)</b>: Khi bấm <span class="btn-tag">🌍 Cả Thế Giới</span>, bản đồ hiển thị <b>7 Cảng Quốc tế &amp; Tàu Xuất Khẩu Kết Cấu Thép</b> đi Nhật Bản, Hàn Quốc, Úc, Dubai, Châu Âu (Rotterdam) và Mỹ (Los Angeles).</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Cảnh báo Điểm nghẽn Tự động (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Cảnh báo Trễ lộ trình</span>: Xe tải có vận tốc <span class="red">&lt; 5 km/h</span> ngoài vùng giao hàng quá 30 phút tự động đổi thẻ sang <span class="red-tag">Màu Đỏ (Nguy cơ trễ)</span>.</li>
+              <li><span class="red">Cảnh báo Thiếu phôi &amp; Máy dừng</span>: Tự động đẩy lên cột <b>Cảnh báo Vận hành &amp; Đội xe</b> bên phải kèm mức độ ảnh hưởng tiến độ.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Điều Phối Khẩn Cấp 1 Chạm (Cột Phải → Toàn Hệ Thống)</h3>
+            <ul>
+              <li>Bấm vào thẻ cảnh báo bên phải (như <code>#SO-1082</code> hoặc <code>51C-982.15</code>) → Mở hộp thoại trắng <b>Xử Lý Điểm Nghẽn Vận Hành</b>.</li>
+              <li>Bấm chọn <b>Phương án 1 hoặc Phương án 2</b> (VD: <span class="btn-tag">Điều chuyển nhanh từ Kho Bắc Ninh</span> hoặc <span class="btn-tag">Đổi lộ trình Cao tốc</span>) → Tự động gỡ điểm nghẽn và bắn thông báo 5 giây sang <span class="flow-badge">Bản đồ 3D (/)</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 5: HỒ SƠ KHÁCH HÀNG, CỔNG KHÁCH HÀNG & ĐẤU THẦU NHÀ CUNG CẤP ==================== -->
+    <section class="slide" data-index="4">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 5 / 16</span>
+          <h1 class="slide-main-title">Hồ Sơ Khách Hàng, Công Nợ &amp; Đối Tác: <span class="red">Hạn Mức Tín Dụng, Đổi Trả &amp; Đấu Thầu</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /crm/customers • /portal/rma • /srm/rfq</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_03_crm_quotes.png" alt="Quản lý Khách hàng và Báo giá" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Phân hệ Khách hàng &amp; Đối tác quản lý xuyên suốt từ Hạn mức nợ, Báo giá tới Đổi trả &amp; Đấu thầu</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Cụm Trang Khách Hàng &amp; Đối Tác</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Thêm Khách Hàng</span>: Tạo mới hồ sơ doanh nghiệp, mã số thuế, địa chỉ công trường và người liên hệ.</div>
+              <div class="btn-item"><span class="btn-tag">Cập nhật Hạn mức nợ</span>: Thiết lập số tiền nợ tối đa cho phép và số ngày nợ (30/45/60 ngày).</div>
+              <div class="btn-item"><span class="btn-tag">+ Tạo Phiếu Đổi Trả (/portal/rma)</span>: Tiếp nhận yêu cầu trả hàng lỗi/cong vênh từ khách kèm ảnh hiện trường.</div>
+              <div class="btn-item"><span class="btn-tag">+ Phát Hành Hồ Sơ Mời Thầu (/srm/rfq)</span>: Gửi yêu cầu chào giá phôi thép cho nhiều Nhà cung cấp cùng lúc.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Chức năng Chi tiết của 4 Trang thuộc Nhóm Khách hàng &amp; Đối tác</h3>
+            <ul>
+              <li><b>Hồ sơ Khách hàng (<code>/crm/customers</code>)</b>: Phân hạng khách hàng (<b>Kim Cương, Vàng, Bạc</b>), theo dõi <b>Công nợ đang sử dụng</b> so với <b>Trần tín dụng</b>.</li>
+              <li><b>Cổng Khách hàng &amp; Đổi trả (<code>/portal/customer</code>, <code>/portal/rma</code>)</b>: Khách tự tra cứu tiến độ đơn hàng; nếu hàng giao bị lỗi thì lập phiếu yêu cầu bảo hành/đổi trả.</li>
+              <li><b>Quản lý Nhà cung cấp &amp; Đấu thầu (<code>/srm/suppliers</code>, <code>/srm/rfq</code>)</b>: Chấm điểm uy tín nhà cung cấp và so sánh bảng giá chào thầu tự động để chọn nơi mua rẻ nhất.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Hạn mức Công nợ &amp; Điều kiện Đổi trả (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Chặn đơn vượt Trần nợ</span>: Nếu khách có <span class="red">Nợ quá hạn &gt; 30 ngày</span> hoặc tổng nợ vượt hạn mức, trạng thái khách chuyển sang <span class="red-tag">Tạm khóa tín dụng</span> (không thể duyệt đơn mới tại <code>/orders</code>).</li>
+              <li><span class="red">Ràng buộc Đổi trả Hàng lỗi</span>: Phiếu đổi trả bắt buộc phải gắn với <b>Mã chuyến giao hàng</b> và có xác nhận của bộ phận Kiểm định chất lượng (<code>/quality</code>).</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Sang Báo Giá, Đơn Hàng &amp; Mua Sắm</h3>
+            <ul>
+              <li><b>Hạng khách hàng</b> tại <span class="flow-badge">/crm/customers</span> truyền sang <span class="flow-badge">/crm/quotes</span> để tự động áp mức chiết khấu theo bậc.</li>
+              <li><b>Nhà cung cấp trúng thầu</b> tại <span class="flow-badge">/srm/rfq</span> truyền thẳng sang <span class="flow-badge">/procurement/orders</span> để tạo Đơn đặt mua vật tư.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 6: BÁO GIÁ & BẢNG TÍNH DỰ TOÁN TỰ ĐỘNG (/crm/quotes) ==================== -->
+    <section class="slide" data-index="5">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 6 / 16</span>
+          <h1 class="slide-main-title">Lập Báo Giá &amp; Dự Toán Tự Động: <span class="red">Bóc Tách Bản Vẽ, Tính Giá Vốn &amp; Chốt Đơn</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /crm/quotes &amp; /crm/quotes/create</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_03_crm_quotes.png" alt="Trang Lập Báo Giá Dự Toán SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Màn hình Danh sách Báo giá &amp; Bảng tính Dự toán chi tiết theo kích thước, độ dày và công đoạn gia công</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Trên Trang Báo Giá</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Tạo Báo Giá Tự Động</span>: Mở màn hình tải bản vẽ kỹ thuật/file PDF để tự động bóc tách danh mục vật tư.</div>
+              <div class="btn-item"><span class="btn-tag">Tính Giá Vốn &amp; Lợi Nhuận</span>: Tự động nhân khối lượng thép với đơn giá phôi + chi phí cắt Laser, chấn, hàn, sơn.</div>
+              <div class="btn-item"><span class="btn-tag">Gửi Giám Đốc Duyệt Giá</span>: Nút bắt buộc bấm khi nhân viên kinh doanh muốn giảm giá sâu hơn mức quy định.</div>
+              <div class="btn-item"><span class="btn-tag">Chuyển Thành Đơn Hàng</span>: Nút biến Báo giá đã duyệt thành Đơn hàng chính thức trong 1 giây.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Các Bước Lập Báo Giá Chuẩn Xác</h3>
+            <ul>
+              <li><b>Bước 1</b>: Chọn <b>Khách hàng</b> và <b>Mẫu bảng tính ngành hàng</b> (Kết cấu thép / Nhôm kính / Gia công kim loại tấm / Cơ khí chính xác).</li>
+              <li><b>Bước 2</b>: Nhập kích thước <code>Dài (mm) × Rộng (mm) × Dày (mm) × Số lượng</code> hoặc tải bản vẽ lên. Hệ thống tự quy đổi ra <b>Tổng số Kg thép</b> cần dùng.</li>
+              <li><b>Bước 3</b>: Chọn các công đoạn gia công (Cắt Laser, Chấn CNC, Hàn, Sơn tĩnh điện), kiểm tra cột <b>Tỷ suất lợi nhuận (%)</b> và bấm <span class="btn-tag">Xuất Báo Giá PDF</span> gửi khách.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Công thức Khối lượng &amp; Trần Giảm giá (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Công thức Khối lượng Bắt buộc</span>: <code>Số Kg = Dài × Rộng × Dày × Tỷ trọng (7.85 g/cm³ với thép) × Hệ số hao hụt phôi</code> (lấy từ trang <code>/settings/formula-engine</code>).</li>
+              <li><span class="red">Ràng buộc Bảo vệ Lợi nhuận</span>: Nếu <b>Biên lợi nhuận gộp &lt; 12%</b> hoặc <b>Chiết khấu &gt; 5%</b>, nút <code>Chuyển thành Đơn hàng</code> sẽ <span class="red-tag">Bị khóa</span> cho tới khi Ban Giám đốc bấm duyệt.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Báo Giá Sang Đơn Hàng</h3>
+            <ul>
+              <li><b>Nhận dữ liệu vào</b>: Lấy <b>Đơn giá vật tư chuẩn</b> từ <span class="flow-badge">/settings/items</span> và <b>Bảng giá bậc thang</b> từ <span class="flow-badge">/settings/pricing-policies</span>.</li>
+              <li><b>Truyền dữ liệu ra</b>: Khi bấm <span class="btn-tag">Chuyển Thành Đơn Hàng</span>, toàn bộ danh mục mặt hàng, định mức vật tư và đơn giá đã chốt được truyền nguyên vẹn sang <span class="flow-badge">/orders</span> (không phải nhập lại).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 7: QUẢN LÝ ĐƠN HÀNG 12 TRẠNG THÁI, TẠO ĐƠN & TÁCH GỘP ĐƠN (/orders) ==================== -->
+    <section class="slide" data-index="6">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 7 / 16</span>
+          <h1 class="slide-main-title">Quản Lý Đơn Hàng: <span class="red">Lập Đơn 8 Khu Vực, Duyệt Giữ Chỗ Kho &amp; Tách Gộp Đơn</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /orders • /orders/create • /orders/split-merge</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_04_orders_oms.png" alt="Trang Quản lý Đơn hàng SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Giao diện Quản lý Đơn hàng 12 trạng thái từ lúc Nhận đơn, Khóa kho, Sản xuất đến khi Giao xong</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Trên 3 Trang Đơn Hàng</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Quét Đơn Mua Hàng (AI PO)</span>: Tải ảnh/PDF đơn đặt hàng của khách để máy tự điền 8 khu vực thông tin.</div>
+              <div class="btn-item"><span class="btn-tag">Xác Nhận &amp; Duyệt Đơn</span>: Kiểm tra công nợ, tự động khóa giữ chỗ vật tư trong kho và chuyển trạng thái.</div>
+              <div class="btn-item"><span class="btn-tag">Tách / Gộp Đơn Hàng</span>: Chia 1 đơn lớn thành nhiều đợt giao hoặc gộp nhiều đơn nhỏ cùng tuyến xe.</div>
+              <div class="btn-item"><span class="btn-tag">Phát Hành Lệnh Sản Xuất</span>: Đẩy các mặt hàng cần gia công xuống thẳng trang Xưởng sản xuất.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng 3 Màn hình thuộc Phân hệ Đơn hàng</h3>
+            <ul>
+              <li><b>Màn hình Danh sách đơn (<code>/orders</code>)</b>: Lọc nhanh đơn theo 12 trạng thái, xem thanh tiến độ từng đơn, bấm vào mã đơn để mở bảng chi tiết hoặc in <b>Xác nhận Đơn hàng (A4)</b>.</li>
+              <li><b>Màn hình Lập đơn 8 Khu vực (<code>/orders/create</code>)</b>: Gồm Khu vực A1 (Thông tin khách &amp; Công nợ) → A2 (Tải file quét tự động) → A3 (Bảng tính mặt hàng) → A4 (Kiểm tra tồn kho khả dụng) → A5 (Lịch giao) → A6-A8 (Phụ phí, Chiết khấu &amp; Chốt đơn).</li>
+              <li><b>Màn hình Tách &amp; Gộp đơn (<code>/orders/split-merge</code>)</b>: Chọn các dòng hàng cần giao trước để tách thành đơn con (<code>SO-...-A</code>, <code>SO-...-B</code>) mà vẫn giữ nguyên tổng giá trị hợp đồng.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Kép Khi Bấm Duyệt Đơn Hàng (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc 1 (Tín dụng)</span>: <code>Công nợ hiện tại + Giá trị đơn mới &le; Hạn mức nợ tối đa</code>. Nếu vượt, đơn tự chuyển sang trạng thái <span class="red-tag">Chờ Kế toán duyệt công nợ</span>.</li>
+              <li><span class="red">Ràng buộc 2 (Tồn kho Khả dụng)</span>: Hệ thống đối chiếu với <code>/inventory</code>:
+                <br>• Đủ hàng: <span class="red">Tự động chuyển số lượng sang cột Đã giữ chỗ</span> để đơn khác không lấy mất.
+                <br>• Thiếu hàng: Tự động bật nút <span class="red-tag">Phát hành Lệnh sản xuất / Yêu cầu mua vật tư</span>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Đơn Hàng Đi 4 Phòng Ban</h3>
+            <ul>
+              <li>Khi bấm <span class="btn-tag">Duyệt Đơn</span> → Truyền lệnh giữ chỗ sang <span class="flow-badge">Kho (/inventory)</span> + Truyền lệnh gia công sang <span class="flow-badge">Xưởng (/manufacturing)</span> + Truyền lịch giao sang <span class="flow-badge">Đội xe (/trips)</span> + Hiện thông báo 5 giây tại <span class="flow-badge">Bản đồ 3D (/)</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 8: THƯ VIỆN BẢN VẼ KỸ THUẬT & ĐỊNH MỨC VẬT TƯ (/drawings, /planning) ==================== -->
+    <section class="slide" data-index="7">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 8 / 16</span>
+          <h1 class="slide-main-title">Phòng Kỹ Thuật: <span class="red">Thư Viện Bản Vẽ, Đối Chiếu 2 Màn Hình &amp; Định Mức Vật Tư</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /drawings • /drawings/upload • /planning</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_05_production_mes.png" alt="Bản vẽ kỹ thuật và Định mức sản xuất" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Liên kết chặt chẽ giữa Bản vẽ Kỹ thuật, Bảng định mức vật tư (BOM) và Lệnh sản xuất tại xưởng</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Phân Hệ Kỹ Thuật &amp; Bản Vẽ</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Tải lên Bản vẽ Đa trang</span>: Tải file CAD/PDF nhiều trang, hệ thống tự tách từng chi tiết cấu kiện.</div>
+              <div class="btn-item"><span class="btn-tag">Đối chiếu 2 Màn hình</span>: Bên trái hiển thị bản vẽ gốc, bên phải hiển thị bảng định mức vật tư bóc tách.</div>
+              <div class="btn-item"><span class="btn-tag">+ Yêu cầu Thay đổi Kỹ thuật</span>: Lập phiếu điều chỉnh kích thước/vật liệu và tự động cập nhật phiên bản mới.</div>
+              <div class="btn-item"><span class="btn-tag">Phê Duyệt Bản Vẽ &amp; Định Mức</span>: Khóa phiên bản chuẩn để chuyển xuống Xưởng cắt/chấn CNC.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng Các Trang Kỹ Thuật &amp; Kế Hoạch</h3>
+            <ul>
+              <li><b>Thư viện Bản vẽ (<code>/drawings</code>) &amp; Tải lên (<code>/drawings/upload</code>)</b>: Lưu trữ toàn bộ bản vẽ theo mã dự án, quản lý lịch sử sửa đổi (<code>v1.0</code>, <code>v1.1</code>, <code>v2.0</code>).</li>
+              <li><b>Đối chiếu Bản vẽ 2 màn hình (<code>/drawings/.../review</code>)</b>: Kỹ sư kiểm tra từng dòng vật tư máy đã đọc từ bản vẽ, chỉnh sửa hệ số hao hụt và bấm <span class="btn-tag">Xác nhận Định mức</span>.</li>
+              <li><b>Kế hoạch Vật tư (<code>/planning</code>)</b>: Tính toán tổng nhu cầu phôi thép, nhôm, phụ kiện cho toàn bộ các đơn hàng trong tuần để cân đối với tồn kho.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Phiên bản Bản vẽ &amp; Thay đổi Kỹ thuật (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Khóa Bản vẽ Cũ</span>: Khi Kỹ sư trưởng duyệt một <b>Yêu cầu Thay đổi Kỹ thuật (<code>/drawings/engineering-change</code>)</b>, bản vẽ phiên bản cũ tự động đóng dấu <span class="red-tag">Hết hiệu lực</span> để thợ xưởng không gia công nhầm.</li>
+              <li><span class="red">Ràng buộc Bắt buộc có Định mức</span>: Không thể phát hành Lệnh sản xuất tại <code>/manufacturing</code> nếu mã thành phẩm chưa có <b>Định mức vật tư đã duyệt</b>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Phòng Kỹ Thuật Đi Các Trang</h3>
+            <ul>
+              <li><b>Định mức vật tư đã duyệt</b> tại <span class="flow-badge">/drawings</span> truyền sang <span class="flow-badge">/crm/quotes</span> (để tính giá vốn), truyền sang <span class="flow-badge">/manufacturing</span> (để cấp phôi cho xưởng) và truyền sang <span class="flow-badge">/shopfloor/terminal</span> (để hiển thị bản vẽ trên màn hình của thợ).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 9: ĐIỀU HÀNH XƯỞNG SẢN XUẤT, SƠ ĐỒ ĐIỀU ĐỘ & MÀN HÌNH THỢ XƯỞNG (/manufacturing) ==================== -->
+    <section class="slide" data-index="8">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 9 / 16</span>
+          <h1 class="slide-main-title">Điều Hành Xưởng Sản Xuất: <span class="red">Lệnh Sản Xuất, Sơ Đồ Điều Độ Máy &amp; Màn Hình Thợ Xưởng</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /manufacturing • /manufacturing/dispatcher • /shopfloor/terminal</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_05_production_mes.png" alt="Điều hành Xưởng Sản xuất SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Bảng điều hành Xưởng sản xuất theo dõi tiến độ từng Lệnh sản xuất và trạng thái 12 máy gia công</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Xưởng Sản Xuất &amp; Màn Hình Thợ</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Phát Hành Lệnh Sản Xuất</span>: Tạo lệnh gia công mới gắn với mã đơn hàng và định mức phôi thép.</div>
+              <div class="btn-item"><span class="btn-tag">Sơ đồ Điều độ Máy (/dispatcher)</span>: Kéo thả gán từng công đoạn (Cắt → Chấn → Hàn → Sơn) vào từng máy.</div>
+              <div class="btn-item"><span class="btn-tag">Bắt Đầu Ca / Báo Sản Lượng</span>: Nút to trên màn hình cảm ứng của thợ xưởng để ghi nhận số tấm đã làm xong.</div>
+              <div class="btn-item"><span class="btn-tag">🚨 Báo Sự Cố Máy Dừng</span>: Nút đỏ khẩn cấp trên màn hình thợ để gọi đội Bảo trì và cảnh báo quản đốc.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng 4 Trang Điều hành Sản xuất</h3>
+            <ul>
+              <li><b>Tổng quan Xưởng &amp; Lệnh sản xuất (<code>/manufacturing</code>, <code>/manufacturing/orders</code>)</b>: Theo dõi danh sách lệnh đang chạy, tỷ lệ hoàn thành (<code>%</code>), hiệu suất máy và cảnh báo lệnh trễ giờ.</li>
+              <li><b>Sơ đồ Tiến độ Điều độ Máy (<code>/manufacturing/dispatcher</code>)</b> &amp; <b>Quy trình Công đoạn (<code>/manufacturing/routing</code>)</b>: Phân bổ lịch chạy máy theo ca sáng/chiều/đêm, tránh quá tải 1 máy.</li>
+              <li><b>Màn hình Cảm ứng Thợ Xưởng (<code>/shopfloor/terminal</code>)</b>: Thiết kế nút bấm cỡ lớn cho công nhân đứng máy quét mã lệnh, xem bản vẽ kỹ thuật và bấm báo hoàn thành từng công đoạn.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Xuất Phôi &amp; Trình tự Công đoạn (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Đủ Phôi Mới Được Chạy Máy</span>: Lệnh sản xuất chỉ chuyển sang <code>Đang gia công</code> khi Kho đã xác nhận <b>Phiếu xuất phôi nguyên liệu</b> tương ứng.</li>
+              <li><span class="red">Ràng buộc Tuần tự Công đoạn</span>: Công đoạn sau (như <code>Sơn tĩnh điện</code>) không thể bấm hoàn thành vượt quá số lượng đã hoàn thành của công đoạn trước (<code>Cắt &amp; Hàn</code>).</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Giữa Xưởng, Kho &amp; Phòng Chất Lượng</h3>
+            <ul>
+              <li>Khi thợ bấm <span class="btn-tag">Hoàn thành công đoạn cuối</span> tại <span class="flow-badge">/shopfloor/terminal</span> → Tự động tạo <b>Yêu cầu Kiểm định lô hàng</b> gửi sang trang <span class="flow-badge">/quality</span>.</li>
+              <li>Nếu bấm <span class="btn-tag">🚨 Báo Sự Cố Máy Dừng</span> → Tự động tạo phiếu sửa chữa tại <span class="flow-badge">/maintenance</span> và phát cảnh báo đỏ lên <span class="flow-badge">/dashboard</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 10: KIỂM ĐỊNH CHẤT LƯỢNG, CHỨNG CHỈ XUẤT XƯỞNG & BẢO TRÌ MÁY (/quality, /maintenance) ==================== -->
+    <section class="slide" data-index="9">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 10 / 16</span>
+          <h1 class="slide-main-title">Kiểm Định Chất Lượng &amp; Bảo Trì Máy: <span class="red">Chốt Chặn Nhập Kho Thành Phẩm &amp; Độ Bền Khuôn</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /quality • /quality/co-cq • /quality/defects • /maintenance</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_05_production_mes.png" alt="Kiểm định Chất lượng và Bảo trì máy móc" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Mọi lô hàng sản xuất xong bắt buộc phải qua bước Kiểm định Chất lượng trước khi được nhập kho</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Trang Chất Lượng &amp; Bảo Trì</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">✓ Đạt Chuẩn (Cho Nhập Kho)</span>: Xác nhận lô hàng đạt dung sai kỹ thuật, tự động cộng tồn kho Thành phẩm.</div>
+              <div class="btn-item"><span class="btn-tag">✕ Không Đạt (Lập Biên Bản Lỗi)</span>: Giữ lô hàng lại, mở phiếu báo lỗi và yêu cầu xưởng gia công bù.</div>
+              <div class="btn-item"><span class="btn-tag">Cấp Chứng Chỉ Xuất Xưởng</span>: Phát hành giấy chứng nhận nguồn gốc phôi &amp; chất lượng mối hàn đi kèm đơn.</div>
+              <div class="btn-item"><span class="btn-tag">+ Tạo Phiếu Bảo Trì (/maintenance)</span>: Lên lịch bảo dưỡng định kỳ hoặc sửa chữa khẩn cấp máy cắt/chấn.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng Các Trang Chất lượng &amp; Bảo trì</h3>
+            <ul>
+              <li><b>Kiểm định Chất lượng (<code>/quality</code>)</b>: Kiểm tra kích thước, độ dày lớp sơn, siêu âm mối hàn của từng lô sản xuất vừa hoàn tất.</li>
+              <li><b>Chứng chỉ Xuất xưởng (<code>/quality/co-cq</code>)</b>: Lưu trữ và in bộ chứng chỉ chất lượng đính kèm theo từng chuyến giao hàng cho chủ đầu tư dự án.</li>
+              <li><b>Báo cáo Hàng lỗi (<code>/quality/defects</code>, <code>/quality/reports</code>)</b> &amp; <b>Bảo trì Máy móc (<code>/maintenance</code>)</b>: Phân tích nguyên nhân lỗi (do cối chấn mòn, do phôi hay do thao tác) và theo dõi tuổi thọ khuôn dập.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Chốt chặn Chất lượng &amp; Tuổi thọ Khuôn (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Chặn Nhập Kho Thành Phẩm</span>: Lô hàng chưa bấm <span class="red-tag">✓ Đạt Chuẩn</span> tại <code>/quality</code> thì <b>tuyệt đối không thể xuất hiện trong Tồn kho khả dụng</b> để đem đi giao.</li>
+              <li><span class="red">Ràng buộc Đếm số lần Dập khuôn</span>: Tại <code>/maintenance</code>, khi số lần dập của cối chấn chạm ngưỡng giới hạn (VD: 50,000 lần), hệ thống tự động phát cảnh báo bắt buộc bảo dưỡng.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Kiểm Định Sang Kho &amp; Đơn Hàng</h3>
+            <ul>
+              <li><b>Khi bấm <span class="btn-tag">✓ Đạt Chuẩn</span></b>: Tự động trừ phôi nguyên liệu, <b>cộng số lượng Thành phẩm</b> vào <span class="flow-badge">/inventory</span> và đổi trạng thái Đơn hàng tại <span class="flow-badge">/orders</span> sang <code>Sẵn sàng xếp xe</code>.</li>
+              <li><b>Khi bấm <span class="btn-tag">✕ Không Đạt</span></b>: Đẩy phần phôi cắt hỏng sang <span class="flow-badge">/inventory/off-cuts</span> (Kho phôi dư/phế liệu) và gửi lệnh làm bù về <span class="flow-badge">/manufacturing</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 11: QUẢN LÝ KHO SONG SONG 2 ĐƠN VỊ, SƠ ĐỒ KỆ & QUÉT MÃ VẠCH (/inventory, /pda) ==================== -->
+    <section class="slide" data-index="10">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 11 / 16</span>
+          <h1 class="slide-main-title">Quản Lý Kho 2 Đơn Vị Song Song: <span class="red">Nhập - Xuất - Kệ 3D - Phôi Dư &amp; Quét Mã Vạch</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /inventory • /inventory/slotting • /pda/scan</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_06_inventory_wms.png" alt="Trang Quản lý Kho 2 Đơn vị tính SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Bảng tồn kho theo dõi đồng thời cả số lượng vật lý (Tấm/Cây/Cuộn) lẫn khối lượng cân thực tế (Kg/Tấn)</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Trong Phân Hệ Kho Vận</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Tạo Phiếu Nhập Kho (/inbound)</span>: Nhập phôi thép mới về, cân khối lượng thực tế và in tem mã vạch dán lên kiện.</div>
+              <div class="btn-item"><span class="btn-tag">+ Tạo Phiếu Soạn Hàng (/outbound)</span>: Xuất phôi cho xưởng hoặc xuất thành phẩm lên xe giao hàng.</div>
+              <div class="btn-item"><span class="btn-tag">Sơ đồ Kệ 2D/3D (/slotting)</span>: Xem trực quan kệ nào đang trống, kệ nào quá tải và gợi ý vị trí xếp hàng tối ưu.</div>
+              <div class="btn-item"><span class="btn-tag">Quét Mã Vạch (/pda/scan)</span>: Mở camera điện thoại/máy quét để quét tem QR trên cuộn thép khi nhập/xuất.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng Đầy đủ 9 Trang Con của Phân hệ Kho</h3>
+            <ul>
+              <li><b>Tồn kho 2 Đơn vị (<code>/inventory/stock</code>)</b>: Hiển thị rõ 3 cột: <b>Tồn thực tế</b>, <b>Đã giữ chỗ cho đơn</b> và <b>Tồn khả dụng</b> theo cả <code>Tấm/Cây</code> và <code>Kg/Tấn</code>.</li>
+              <li><b>Nhập kho (<code>/inbound</code>) • Xuất kho (<code>/outbound</code>) • Điều chuyển kệ (<code>/transfers</code>) • Kiểm kê định kỳ (<code>/stocktaking</code>)</b>.</li>
+              <li><b>Quản lý Phôi thép dư (<code>/inventory/off-cuts</code>)</b>: Lưu kích thước các tấm thép cắt còn thừa đủ lớn để tái sử dụng cho các đơn hàng nhỏ sau này, giúp tiết kiệm chi phí phôi.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Dung sai Cân nặng &amp; Cảnh báo Tồn tối thiểu (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Chặn Xuất Hàng Đã Giữ Chỗ</span>: Thủ kho chỉ được xuất trong phạm vi <b>Tồn khả dụng</b>, hệ thống khóa không cho xuất lẹm vào phần hàng đã giữ chỗ của đơn khác.</li>
+              <li><span class="red">Ràng buộc Dung sai Cân thực tế (&plusmn;3%)</span>: Khi cân kiện thép lúc nhập/xuất, nếu số Kg thực tế lệch quá <span class="red">&plusmn;3%</span> so với lý thuyết, hệ thống chặn lưu phiếu và yêu cầu kiểm tra lại.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Tự Động Từ Kho Sang Mua Hàng &amp; Vận Tải</h3>
+            <ul>
+              <li><b>Khi Tồn khả dụng &le; Mức đặt hàng lại tối thiểu</b> (trang <code>/inventory/forecast-ai</code>) → Tự động sinh <b>Phiếu Yêu cầu Mua vật tư</b> truyền thẳng sang <span class="flow-badge">/procurement/requests</span>.</li>
+              <li><b>Khi hoàn tất Phiếu Soạn hàng Xuất kho</b> tại <span class="flow-badge">/inventory/outbound</span> → Truyền danh sách kiện hàng sẵn sàng bốc xếp sang <span class="flow-badge">/trips/create</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 12: MUA SẮM VẬT TƯ TỰ ĐỘNG & ĐỐI CHIẾU HÓA ĐƠN (/procurement) ==================== -->
+    <section class="slide" data-index="11">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 12 / 16</span>
+          <h1 class="slide-main-title">Phòng Mua Hàng: <span class="red">Yêu Cầu Mua Tự Động, Đơn Đặt Mua &amp; Đối Soát Hóa Đơn 3 Bước</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /procurement/requests • /orders • /contracts • /ocr-matching</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_06_inventory_wms.png" alt="Mua sắm vật tư và Bù tồn kho" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Hệ thống tự động phát hiện vật tư chạm ngưỡng tối thiểu để khởi tạo Yêu cầu mua hàng</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Phân Hệ Mua Sắm Vật Tư</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Duyệt Đề Xuất Mua (/requests)</span>: Phê duyệt phiếu yêu cầu mua vật tư do Kho hoặc Xưởng gửi lên.</div>
+              <div class="btn-item"><span class="btn-tag">Chuyển Thành Đơn Đặt Mua (/orders)</span>: Phát hành đơn đặt hàng chính thức gửi Nhà cung cấp.</div>
+              <div class="btn-item"><span class="btn-tag">Quản lý Hợp đồng khung (/contracts)</span>: Theo dõi sản lượng cam kết và đơn giá cố định với nhà máy thép.</div>
+              <div class="btn-item"><span class="btn-tag">Quét &amp; Đối Soát 3 Bước (/ocr-matching)</span>: Tải hóa đơn đỏ của nhà cung cấp lên để máy tự so khớp.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng 4 Trang Con của Phòng Mua Hàng</h3>
+            <ul>
+              <li><b>Yêu cầu Mua vật tư (<code>/procurement/requests</code>)</b>: Tập hợp các đề xuất mua phôi thép thiếu cho đơn hàng gấp và các vật tư chạm ngưỡng an toàn.</li>
+              <li><b>Đơn Đặt mua hàng (<code>/procurement/orders</code>) &amp; Hợp đồng Nhà cung cấp (<code>/procurement/contracts</code>)</b>: Chọn nhà cung cấp có giá tốt nhất, theo dõi lịch tàu/xe giao phôi về kho.</li>
+              <li><b>Đối soát Hóa đơn 3 bước (<code>/procurement/ocr-matching</code>)</b>: Tự động đặt 3 chứng từ cạnh nhau: <b>Đơn đặt mua</b> – <b>Phiếu cân nhập kho</b> – <b>Hóa đơn GTGT</b> để kiểm tra chênh lệch.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Phê duyệt Mua sắm &amp; Đối soát Đầu vào (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Thẩm quyền Duyệt Đơn Mua</span>: Đơn mua vật tư giá trị lớn (vượt hạn mức trưởng phòng) bắt buộc phải có phê duyệt của <b>Ban Giám đốc</b> mới được gửi đi.</li>
+              <li><span class="red">Ràng buộc Đối soát 3 Bước Đầu vào</span>: Nếu <b>Số lượng hoặc Đơn giá trên Hóa đơn Nhà cung cấp</b> cao hơn <b>Phiếu nhập kho thực tế</b>, hệ thống <span class="red-tag">Báo đỏ Chênh lệch</span> và chặn thanh toán.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Giữa Mua Hàng, Kho &amp; Tài Chính</h3>
+            <ul>
+              <li><b>Đơn đặt mua đã duyệt</b> tại <span class="flow-badge">/procurement/orders</span> truyền lịch hàng về sang <span class="flow-badge">/inventory/inbound</span> để thủ kho chuẩn bị vị trí kệ đón hàng.</li>
+              <li><b>Bộ hồ sơ Đối soát 3 bước khớp 100%</b> tại <span class="flow-badge">/procurement/ocr-matching</span> truyền sang <span class="flow-badge">/finance</span> và <span class="flow-badge">/finance/scf</span> để lên lịch thanh toán cho Nhà cung cấp.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 13: ĐIỀU PHỐI ĐỘI XE, GOM ĐƠN LẬP CHUYẾN & BIÊN BẢN GIAO HÀNG (/trips, /fleet) ==================== -->
+    <section class="slide" data-index="12">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 13 / 16</span>
+          <h1 class="slide-main-title">Điều Phối Đội Xe &amp; Giao Nhận: <span class="red">Gom Chuyến Theo Tải Trọng, Định Vị &amp; Chữ Ký Nhận Hàng</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /trips • /trips/create • /trips/pod • /fleet/vehicles</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_07_trips_tms.png" alt="Trang Điều phối Đội xe và Chuyến giao hàng" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Màn hình Điều phối Chuyến xe kiểm soát chặt tải trọng lấp đầy, lộ trình GPS và Biên bản giao nhận điện tử</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Phân Hệ Đội Xe &amp; Giao Hàng</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">+ Gom Đơn Lập Chuyến (/trips/create)</span>: Chọn nhiều đơn cùng tuyến đường để ghép lên 1 xe tải/đầu kéo.</div>
+              <div class="btn-item"><span class="btn-tag">Xác Nhận Xuất Bến</span>: Chốt chuyến xe, phát lộ trình xuống điện thoại tài xế và trừ hàng khỏi kho xuất.</div>
+              <div class="btn-item"><span class="btn-tag">Ký Nhận Giao Hàng (/trips/pod)</span>: Tải ảnh chụp hạ hàng tại công trường + chữ ký khách hàng.</div>
+              <div class="btn-item"><span class="btn-tag">Đối Soát Cước &amp; Thu Hộ (/reconciliation)</span>: Quyết toán tiền thu hộ và chi phí cầu đường, dầu DO của chuyến.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng Các Trang Quản lý Đội xe &amp; Chuyến giao</h3>
+            <ul>
+              <li><b>Danh mục Đội xe, Tài xế &amp; Giá cước (<code>/fleet/vehicles</code>, <code>/drivers</code>, <code>/tariffs</code>)</b>: Quản lý hạn đăng kiểm xe, bằng lái tài xế và đơn giá cước theo tuyến km.</li>
+              <li><b>Gom đơn Lập chuyến (<code>/trips/create</code>) &amp; Danh sách Chuyến (<code>/trips</code>)</b>: Tự động cộng tổng số Kg của các đơn được chọn và hiển thị thanh <b>% Tải trọng lấp đầy thùng xe</b>.</li>
+              <li><b>Biên bản Giao hàng điện tử (<code>/trips/pod</code>)</b>: Lưu trữ bằng chứng giao hàng gồm <b>Ảnh chụp thực tế + Chữ ký điện tử người nhận + Tọa độ &amp; Giờ giao</b>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Tải trọng Xe &amp; Bằng chứng Giao hàng (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Chặn Quá Tải Trọng</span>: <code>Tổng khối lượng hàng trên chuyến &le; Tải trọng đăng kiểm tối đa của xe</code>. Nếu vượt 100%, nút <code>Xác nhận Xuất bến</code> bị khóa.</li>
+              <li><span class="red">Ràng buộc Hoàn tất Giao hàng</span>: Không thể chuyển trạng thái chuyến xe sang <code>Đã giao thành công</code> nếu chưa tải lên đủ <span class="red-tag">Ảnh chụp hàng + Chữ ký khách nhận</span> tại <code>/trips/pod</code>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Từ Chuyến Xe Sang Bản Đồ 3D &amp; Kế Toán</h3>
+            <ul>
+              <li>Khi bấm <span class="btn-tag">Xác Nhận Xuất Bến</span> → Xe hiện ngay lên <span class="flow-badge">Bản đồ Toàn cầu (/dashboard)</span> và phát thông báo 5 giây tại tòa nhà <b>Kho Xuất Hàng</b> trên <span class="flow-badge">Bản đồ 3D (/)</span>.</li>
+              <li>Khi hoàn tất <span class="btn-tag">Biên bản Giao hàng (/trips/pod)</span> → Tự động đẩy chứng từ sang <span class="flow-badge">Tài chính (/finance)</span> để xuất hóa đơn thu tiền.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 14: TÀI CHÍNH, ĐỐI SOÁT 3 BƯỚC, TÀI TRỢ VỐN & BÁO CÁO (/finance, /reports) ==================== -->
+    <section class="slide" data-index="13">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 14 / 16</span>
+          <h1 class="slide-main-title">Tài Chính &amp; Báo Cáo: <span class="red">Đối Soát 3 Bước, Tài Trợ Vốn Sớm &amp; Phân Tích Lợi Nhuận</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /finance • /finance/scf • /reports • /analytics/esg</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_08_finance_scf.png" alt="Trang Tài chính và Tài trợ vốn Chuỗi cung ứng" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Giao diện Tài chính đối soát công nợ, chiết khấu thanh toán sớm và thống kê hiệu quả toàn diện</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Từng Nút Bấm Tại Phân Hệ Tài Chính &amp; Báo Cáo</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Đối Soát Tự Động 3 Bước</span>: So khớp số lượng &amp; thành tiền giữa Đơn hàng – Phiếu xuất kho – Biên bản giao.</div>
+              <div class="btn-item"><span class="btn-tag">Xác Nhận Thu Tiền Khách</span>: Ghi nhận tiền về ngân hàng, trừ công nợ và mở lại hạn mức mua hàng cho khách.</div>
+              <div class="btn-item"><span class="btn-tag">Thanh Toán Sớm Nhận Chiết Khấu (/scf)</span>: Kéo thanh chọn số ngày trả sớm cho Nhà cung cấp để hưởng lãi chiết khấu.</div>
+              <div class="btn-item"><span class="btn-tag">Xuất Báo Cáo Doanh Thu &amp; Môi Trường</span>: Tải báo cáo lãi/lỗ từng đơn và báo cáo phát thải xanh (ESG).</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Hướng dẫn Sử dụng Các Trang Tài chính &amp; Thống kê</h3>
+            <ul>
+              <li><b>Tài chính &amp; Công nợ (<code>/finance</code>)</b>: Quản lý khoản phải thu khách hàng, khoản phải trả nhà cung cấp, dòng tiền ròng và tuổi nợ (trong hạn, quá hạn 1-30 ngày, &gt;30 ngày).</li>
+              <li><b>Tài trợ Vốn Chuỗi cung ứng (<code>/finance/scf</code>)</b>: Cho phép sử dụng nguồn vốn nhàn rỗi hoặc hạn mức ngân hàng liên kết để thanh toán sớm hóa đơn đã đối soát cho Nhà cung cấp và nhận chiết khấu (<code>1.5% – 3.2%</code>).</li>
+              <li><b>Báo cáo Tổng hợp (<code>/reports</code>, <code>/reports/logistics</code>, <code>/reports/operations</code>) &amp; Môi trường (<code>/analytics/esg</code>)</b>: Phân tích biên lợi nhuận thực tế từng dự án và lượng khí thải tiết kiệm được.</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Đối soát 3 Bước Trước Khi Xuất Hóa Đơn / Chi Tiền (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Đối soát 3 Bước Bắt buộc</span>: Hệ thống chỉ cho phép <b>Phát hành Hóa đơn GTGT</b> hoặc <b>Lập Ủy nhiệm chi</b> khi cả 3 chứng từ:
+                <br><span class="red-tag">1. Đơn hàng gốc</span> = <span class="red-tag">2. Phiếu cân xuất/nhập kho</span> = <span class="red-tag">3. Biên bản giao nhận có chữ ký</span> khớp nhau 100%.</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Dữ Liệu Khép Kín Vòng Đời Đơn Hàng</h3>
+            <ul>
+              <li>Khi Kế toán bấm <span class="btn-tag">Xác Nhận Thu Tiền Khách</span> tại <span class="flow-badge">/finance</span> → Tự động trừ số dư nợ tại <span class="flow-badge">/crm/customers</span> → <b>Tự động mở khóa các đơn hàng đang chờ duyệt công nợ</b> tại <span class="flow-badge">/orders</span> (khép kín vòng tuần hoàn!).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 15: TRUNG TÂM 12 HẠNG MỤC CÀI ĐẶT & PHÂN QUYỀN HỆ THỐNG (/settings) ==================== -->
+    <section class="slide" data-index="14">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 15 / 16</span>
+          <h1 class="slide-main-title">Quản Trị Hệ Thống: <span class="red">12 Hạng Mục Cài Đặt Gốc, Công Thức Động &amp; Phân Quyền</span></h1>
+        </div>
+        <span class="route-pill">Đường dẫn: /settings (12 trang cấu hình chuyên sâu)</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="left-column">
+          <div class="demo-frame">
+            <img src="screenshots/slide_09_settings_hub.png" alt="Trung tâm 12 Hạng mục Cài đặt SAGO" onclick="openLightbox(this.src)">
+            <div class="demo-caption">🔍 Trung tâm Cài đặt điều khiển toàn bộ công thức, bảng giá, phân quyền và mẫu in mà không cần sửa mã nguồn</div>
+          </div>
+          <div class="button-map-box">
+            <h3>🔘 Giải Nghĩa Các Nút Cấu Hình Quan Trọng Nhất Tại /settings</h3>
+            <div class="btn-grid">
+              <div class="btn-item"><span class="btn-tag">Danh mục Vật tư (/settings/items)</span>: Cài đặt tỷ trọng quy đổi <code>Tấm ↔ Kg</code> và ngưỡng tồn kho tối thiểu.</div>
+              <div class="btn-item"><span class="btn-tag">Thiết kế Công thức (/formula-engine)</span>: Chỉnh sửa công thức tính khối lượng, diện tích sơn và chạy thử nghiệm.</div>
+              <div class="btn-item"><span class="btn-tag">Chính sách Giá (/pricing-policies)</span>: Cài đặt mức lợi nhuận tối thiểu và bảng chiết khấu theo sản lượng.</div>
+              <div class="btn-item"><span class="btn-tag">Nhân sự &amp; Nhật ký (/users, /audit-logs)</span>: Gán quyền theo 8 chức vụ và tra cứu lịch sử ai đã sửa dữ liệu gì.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-column">
+          <div class="info-card">
+            <h3>1. Danh mục Đầy đủ 12 Trang Cấu hình trong Quản trị Hệ thống</h3>
+            <ul>
+              <li><b>Nhóm Công thức &amp; Bảng giá</b>: <code>/settings/items</code> (Vật tư chuẩn 2 đơn vị) • <code>/settings/cpq-templates</code> (Mẫu bảng tính 4 ngành) • <code>/settings/formula-engine</code> (Công thức động) • <code>/settings/pricing-policies</code> (Chính sách giá &amp; lợi nhuận).</li>
+              <li><b>Nhóm Vận hành &amp; Tích hợp</b>: <code>/settings/allocation-rules</code> (Quy tắc tự động chọn kho &amp; tuyến xe) • <code>/settings/custom-fields</code> (Mẫu in PDF &amp; trường dữ liệu tùy chỉnh) • <code>/settings/integrations</code> (Kết nối kế toán/vận chuyển) • <code>/settings/notifications</code> (Kênh thông báo Zalo/Email).</li>
+              <li><b>Nhóm Bảo mật</b>: <code>/settings/users</code> (Phân quyền 8 vai trò) &amp; <code>/settings/audit-logs</code> (Nhật ký hệ thống bất biến).</li>
+            </ul>
+          </div>
+
+          <div class="info-card constraint">
+            <h3>2. Ràng buộc Kiểm thử Công thức &amp; Nhật ký Bất biến (Chữ Đỏ)</h3>
+            <ul>
+              <li><span class="red">Ràng buộc Kiểm thử Trước khi Áp dụng</span>: Mọi công thức sửa tại <code>/settings/formula-engine</code> bắt buộc phải bấm <span class="red-tag">Chạy Kiểm Thử Đạt</span> mới được kích hoạt cho phòng Kinh doanh.</li>
+              <li><span class="red">Ràng buộc Nhật ký Bất biến</span>: Mọi thay đổi về giá, hạn mức nợ, duyệt đơn đều tự động ghi lại <b>Người sửa – Giờ sửa – Giá trị cũ – Giá trị mới</b> tại <code>/settings/audit-logs</code> (không ai có quyền xóa).</li>
+            </ul>
+          </div>
+
+          <div class="info-card dataflow">
+            <h3>3. Luồng Truyền Cấu Hình Từ /settings Tới Toàn Bộ Hệ Thống</h3>
+            <ul>
+              <li><b>Lưu tại <code>/settings</code> → Có hiệu lực tức thì</b> tại <span class="flow-badge">/crm/quotes</span>, <span class="flow-badge">/orders</span>, <span class="flow-badge">/inventory</span>, <span class="flow-badge">/manufacturing</span>, <span class="flow-badge">/trips</span> và <span class="flow-badge">/finance</span>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANG 16: BẢNG TỔNG HỢP MA TRẬN 12 BƯỚC THAO TÁC & LUỒNG DỮ LIỆU ==================== -->
+    <section class="slide" data-index="15">
+      <div class="slide-top">
+        <div class="slide-top-left">
+          <span class="page-badge">TRANG 16 / 16</span>
+          <h1 class="slide-main-title">Bảng Tổng Hợp Nhanh: <span class="red">12 Bước Thao Tác, Nút Bấm Kích Hoạt &amp; Luồng Truyền Giữa Các Trang</span></h1>
+        </div>
+        <span class="route-pill">Ma Trận Tra Cứu Toàn Hệ Thống</span>
+      </div>
+
+      <table class="big-table">
+        <thead>
+          <tr>
+            <th class="col-stt">Bước</th>
+            <th class="col-mod">Trang Thực Hiện (Đường dẫn)</th>
+            <th class="col-in">Nút Bấm Chính Trên Trang</th>
+            <th class="col-out">Trang Nhận Dữ Liệu Kế Tiếp</th>
+            <th>Ràng Buộc Kiểm Tra Tự Động (Chữ Đỏ) &amp; Kết Quả Sinh Ra</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>01</b></td>
+            <td><b>Cài đặt Vật tư &amp; Bảng giá</b> (<code>/settings</code>)</td>
+            <td><span class="btn-tag">Lưu Cấu Hình &amp; Công Thức</span></td>
+            <td><code>/crm/quotes</code> • <code>/inventory</code></td>
+            <td><span class="red">Bắt buộc có Tỷ trọng quy đổi (Kg/Tấm) &amp; Lợi nhuận tối thiểu</span> → Truyền thông số chuẩn cho toàn hệ thống.</td>
+          </tr>
+          <tr>
+            <td><b>02</b></td>
+            <td><b>Hồ sơ Khách hàng</b> (<code>/crm/customers</code>)</td>
+            <td><span class="btn-tag">Cập Nhật Hạn Mức Nợ</span></td>
+            <td><code>/crm/quotes</code> • <code>/orders</code></td>
+            <td>Thiết lập <span class="red">Hạn mức nợ tối đa &amp; Hạng đại lý</span> → Tự động áp mức chiết khấu và kiểm soát rủi ro công nợ.</td>
+          </tr>
+          <tr>
+            <td><b>03</b></td>
+            <td><b>Báo giá Dự toán</b> (<code>/crm/quotes</code>)</td>
+            <td><span class="btn-tag">Chuyển Thành Đơn Hàng</span></td>
+            <td><code>/orders</code> (Danh sách đơn)</td>
+            <td><span class="red">Lợi nhuận &ge; Mức sàn quy định</span> (nếu thấp hơn phải có Giám đốc duyệt) → Tạo đơn hàng nháp đầy đủ mặt hàng.</td>
+          </tr>
+          <tr>
+            <td><b>04</b></td>
+            <td><b>Quản lý Đơn hàng</b> (<code>/orders</code>)</td>
+            <td><span class="btn-tag">Xác Nhận &amp; Duyệt Đơn</span></td>
+            <td><code>/inventory</code> • <code>/manufacturing</code></td>
+            <td>Kiểm tra <span class="red">Nợ + Đơn mới &le; Trần nợ</span> → Tự động <span class="red">Khóa giữ chỗ vật tư trong Kho</span> &amp; báo Bản đồ 3D.</td>
+          </tr>
+          <tr>
+            <td><b>05</b></td>
+            <td><b>Bản vẽ Kỹ thuật</b> (<code>/drawings</code>)</td>
+            <td><span class="btn-tag">Phê Duyệt Định Mức Vật Tư</span></td>
+            <td><code>/manufacturing</code> • <code>/shopfloor</code></td>
+            <td><span class="red">Khóa bản vẽ phiên bản cũ</span> → Truyền định mức phôi thép chuẩn và bản vẽ gia công xuống Xưởng.</td>
+          </tr>
+          <tr>
+            <td><b>06</b></td>
+            <td><b>Xưởng Sản xuất</b> (<code>/manufacturing</code>)</td>
+            <td><span class="btn-tag">Phát Hành Lệnh</span> / <span class="btn-tag">Hoàn Thành</span></td>
+            <td><code>/quality</code> • <code>/maintenance</code></td>
+            <td><span class="red">Kho đã xuất đủ phôi nguyên liệu</span> → Gia công theo công đoạn, xong đẩy sang Kiểm định chất lượng.</td>
+          </tr>
+          <tr>
+            <td><b>07</b></td>
+            <td><b>Kiểm định Chất lượng</b> (<code>/quality</code>)</td>
+            <td><span class="btn-tag">✓ Đạt Chuẩn</span> / <span class="btn-tag">Cấp Chứng Chỉ</span></td>
+            <td><code>/inventory</code> • <code>/orders</code></td>
+            <td><span class="red">Bắt buộc Đạt chuẩn mới được nhập kho</span> → Tự động cộng tồn kho Thành phẩm &amp; báo Đơn hàng sẵn sàng giao.</td>
+          </tr>
+          <tr>
+            <td><b>08</b></td>
+            <td><b>Quản lý Tồn kho</b> (<code>/inventory</code>)</td>
+            <td><span class="btn-tag">Soạn Hàng Xuất</span> / <span class="btn-tag">Quét Mã</span></td>
+            <td><code>/trips/create</code> • <code>/procurement</code></td>
+            <td><span class="red">Kiểm tra dung sai cân thực tế &plusmn;3%</span>; nếu tồn kho chạm đáy tự động đẩy Yêu cầu mua sang Phòng Mua hàng.</td>
+          </tr>
+          <tr>
+            <td><b>09</b></td>
+            <td><b>Mua sắm Vật tư</b> (<code>/procurement</code>)</td>
+            <td><span class="btn-tag">Phát Hành Đơn Mua</span> / <span class="btn-tag">Đối Soát</span></td>
+            <td><code>/inventory/inbound</code> • <code>/finance</code></td>
+            <td><span class="red">Đối soát 3 bước đầu vào (Đơn mua = Phiếu nhập = Hóa đơn)</span> → Truyền lịch nhập kho và đề nghị thanh toán.</td>
+          </tr>
+          <tr>
+            <td><b>10</b></td>
+            <td><b>Điều phối Đội xe</b> (<code>/trips</code>, <code>/trips/pod</code>)</td>
+            <td><span class="btn-tag">Xuất Bến</span> / <span class="btn-tag">Ký Nhận Giao Hàng</span></td>
+            <td><code>/dashboard</code> • <code>/finance</code></td>
+            <td><span class="red">Khối lượng hàng &le; Tải trọng xe</span> &amp; <span class="red">Bắt buộc có ảnh + chữ ký nhận hàng</span> → Chốt giao thành công.</td>
+          </tr>
+          <tr>
+            <td><b>11</b></td>
+            <td><b>Tài chính &amp; Công nợ</b> (<code>/finance</code>, <code>/scf</code>)</td>
+            <td><span class="btn-tag">Đối Soát 3 Bước &amp; Thu Tiền</span></td>
+            <td><code>/crm/customers</code> • <code>/orders</code></td>
+            <td><span class="red">Khớp Đơn hàng = Phiếu xuất = Biên bản giao</span> → Thu tiền, giảm công nợ &amp; <span class="red">mở lại hạn mức mua hàng cho khách</span>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <button type="button" class="side-arrow right" id="sideNextBtn" onclick="nextSlide()" title="Trang tiếp theo (Phím mũi tên Phải)">❯</button>
+  </main>
+
+  <!-- THANH CHÂN TRANG: NÚT TRÁI/PHẢI + DÃY SỐ TRANG 1..16 -->
+  <footer class="deck-footer">
+    <button type="button" class="nav-btn" id="footerPrevBtn" onclick="prevSlide()">
+      <span>⬅</span>
+      <span>Trang trước</span>
+    </button>
+
+    <div class="page-numbers" id="paginationContainer"></div>
+
+    <button type="button" class="nav-btn" id="footerNextBtn" onclick="nextSlide()">
+      <span>Trang tiếp</span>
+      <span>➡</span>
+    </button>
+  </footer>
+
+  <!-- HỘP PHÓNG TO ẢNH (LIGHTBOX) -->
+  <div class="lightbox" id="lightboxModal" onclick="closeLightbox()">
+    <img id="lightboxImg" src="screenshots/slide_01_3d_campus.png" alt="Xem ảnh phóng to">
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const totalSlides = slides.length;
+    let currentIndex = 0;
+
+    const paginationContainer = document.getElementById('paginationContainer');
+    const slideCounterText = document.getElementById('slideCounterText');
+    const progressBar = document.getElementById('progressBar');
+    const footerPrevBtn = document.getElementById('footerPrevBtn');
+    const footerNextBtn = document.getElementById('footerNextBtn');
+    const sidePrevBtn = document.getElementById('sidePrevBtn');
+    const sideNextBtn = document.getElementById('sideNextBtn');
+
+    function renderPaginationButtons() {
+      paginationContainer.innerHTML = '';
+      for (let i = 0; i < totalSlides; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'page-num-btn' + (i === currentIndex ? ' active' : '');
+        btn.textContent = String(i + 1);
+        btn.title = 'Chuyển tới Trang ' + (i + 1);
+        btn.onclick = () => goToSlide(i);
+        paginationContainer.appendChild(btn);
+      }
+    }
+
+    function updateSlideView() {
+      slides.forEach((s, idx) => {
+        if (idx === currentIndex) {
+          s.classList.add('active');
+        } else {
+          s.classList.remove('active');
+        }
+      });
+
+      slideCounterText.textContent = 'TRANG ' + (currentIndex + 1) + ' / ' + totalSlides;
+      progressBar.style.width = (((currentIndex + 1) / totalSlides) * 100).toFixed(2) + '%';
+
+      const isFirst = currentIndex === 0;
+      const isLast = currentIndex === totalSlides - 1;
+      footerPrevBtn.disabled = isFirst;
+      sidePrevBtn.disabled = isFirst;
+      footerNextBtn.disabled = isLast;
+      sideNextBtn.disabled = isLast;
+
+      renderPaginationButtons();
+    }
+
+    function goToSlide(index) {
+      if (index < 0 || index >= totalSlides) return;
+      currentIndex = index;
+      updateSlideView();
+    }
+
+    function nextSlide() {
+      if (currentIndex < totalSlides - 1) {
+        goToSlide(currentIndex + 1);
+      }
+    }
+
+    function prevSlide() {
+      if (currentIndex > 0) {
+        goToSlide(currentIndex - 1);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevSlide();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goToSlide(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goToSlide(totalSlides - 1);
+      }
+    });
+
+    function openLightbox(src) {
+      const modal = document.getElementById('lightboxModal');
+      const img = document.getElementById('lightboxImg');
+      img.src = src;
+      modal.classList.add('open');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.remove('open');
+    }
+
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    updateSlideView();
+  </script>
+</body>
+</html>

@@ -1,0 +1,566 @@
+@import "tailwindcss";
+
+:root {
+  /* ============================================================================
+     SAGO 5.0 — MODERN SLATE & COBALT TECH ERP DESIGN SYSTEM
+     (Platinum Slate #F4F6F9 • High-Tech Cobalt #2563EB • Deep Slate #0F172A)
+     ============================================================================ */
+
+  /* 1. Ambient Background Mesh (Platinum Slate & Cool Porcelain — Clean & Easy on Eyes) */
+  --bg-mesh-start: #F4F6F9;
+  --bg-mesh-mid: #EEF2F6;
+  --bg-mesh-end: #E8EEF5;
+
+  /* 2. Frosted Glass Surfaces (Crisp White & Cool Slate Edge Highlights) */
+  --glass-bg: rgba(255, 255, 255, 0.94);
+  --glass-bg-hover: rgba(255, 255, 255, 0.99);
+  --glass-bg-subtle: rgba(248, 250, 252, 0.88);
+  --glass-border: rgba(226, 232, 240, 0.95);
+  --glass-border-cobalt: rgba(37, 99, 235, 0.22);
+  --glass-shadow:
+    0 8px 24px -6px rgba(15, 23, 42, 0.05),
+    0 3px 10px -2px rgba(37, 99, 235, 0.04),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.98);
+
+  /* 3. Floating White Surfaces (Pure #FFFFFF for Tables & Cards with Crisp Slate Border) */
+  --surface-white: #FFFFFF;
+  --surface-white-border: #E2E8F0;
+  --surface-white-shadow:
+    0 10px 26px -8px rgba(15, 23, 42, 0.05),
+    0 3px 10px -2px rgba(15, 23, 42, 0.03),
+    0 0 0 1px rgba(226, 232, 240, 0.85);
+
+  /* 4. Typography Hierarchy (Deep Slate & Cool Charcoal) */
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+
+  /* 5. Brand & Semantic Accents (High-Tech Cobalt Blue & Cyber Cyan) */
+  --accent-primary: #2563EB;
+  --accent-primary-hover: #1D4ED8;
+  --accent-primary-deep: #1E3A8A;
+  --accent-cobalt: #2563EB;
+  --accent-cyan: #0EA5E9;
+  --accent-success: #059669;
+  --accent-warning: #D97706;
+  --accent-danger: #DC2626;
+  --font-inter: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--bg-mesh-start);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+/* ============================================================================
+   1. GLOBAL AMBIENT CANVAS & COMPACT EASY-TO-READ TYPOGRAPHY
+   ============================================================================ */
+html {
+  font-size: 14.5px;
+}
+
+body {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.07), transparent 40%),
+    radial-gradient(circle at 86% 18%, rgba(14, 165, 233, 0.07), transparent 44%),
+    radial-gradient(circle at 52% 88%, rgba(79, 70, 229, 0.05), transparent 46%),
+    linear-gradient(135deg, var(--bg-mesh-start) 0%, var(--bg-mesh-mid) 52%, var(--bg-mesh-end) 100%);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-size: 0.82rem; /* ~12px chuẩn ERP gọn gàng, dễ nhìn */
+  line-height: 1.48;
+  letter-spacing: -0.008em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Đồng bộ thang cỡ chữ trong vùng làm việc chính (main) */
+.sago-classic-theme main h1 {
+  font-size: 1.02rem !important; /* ~15px sắc nét */
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.sago-classic-theme main h1:not([class*="text-"]) {
+  color: #0F172A;
+}
+
+.sago-classic-theme main h2 {
+  font-size: 0.88rem !important; /* ~13px đậm */
+  font-weight: 700 !important;
+  line-height: 1.38 !important;
+}
+
+.sago-classic-theme main h2:not([class*="text-"]) {
+  color: #0F172A;
+}
+
+.sago-classic-theme main h3,
+.sago-classic-theme main h4 {
+  font-size: 0.82rem !important; /* ~12px */
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+
+.sago-classic-theme main p {
+  font-size: 0.78rem; /* ~11.5px dịu mắt */
+  line-height: 1.48;
+}
+
+/* Thu gọn các class chữ quá lớn trên các thẻ KPI / tiêu đề phụ về mức hài hòa */
+.sago-classic-theme main .text-3xl,
+.sago-classic-theme main .text-4xl {
+  font-size: 1.28rem !important;
+  line-height: 1.25 !important;
+}
+
+.sago-classic-theme main .text-2xl {
+  font-size: 1.12rem !important;
+  line-height: 1.3 !important;
+}
+
+.sago-classic-theme main .text-xl {
+  font-size: 0.96rem !important;
+  line-height: 1.35 !important;
+}
+
+.sago-classic-theme main .text-lg {
+  font-size: 0.90rem !important;
+  line-height: 1.38 !important;
+}
+
+.sago-classic-theme main .text-base,
+.sago-classic-theme main .text-sm {
+  font-size: 0.80rem !important; /* ~11.8px */
+  line-height: 1.45 !important;
+}
+
+.sago-classic-theme main .text-xs {
+  font-size: 0.76rem !important; /* ~11.2px */
+  line-height: 1.42 !important;
+}
+
+/* ============================================================================
+   2. UNIFIED ENTERPRISE TABLE SYSTEM (BẢNG BIỂU PLATINUM SLATE ĐỒNG BỘ 100%)
+   ============================================================================ */
+.sago-classic-theme main table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.78rem !important; /* ~11.5px đồng nhất mọi bảng */
+}
+
+.sago-classic-theme main table thead,
+.floating-table-card thead,
+.sago-white-surface thead {
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%) !important;
+}
+
+.sago-classic-theme main table thead tr {
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+
+.sago-classic-theme main table th {
+  padding: 0.55rem 0.75rem !important;
+  font-size: 0.70rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.035em !important;
+  color: #475569 !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.sago-classic-theme main table tbody tr {
+  border-bottom: 1px solid #F1F5F9 !important;
+  transition: background-color 0.15s ease;
+}
+
+.sago-classic-theme main table tbody tr:hover {
+  background-color: #F8FAFC !important;
+}
+
+.sago-classic-theme main table td {
+  padding: 0.52rem 0.75rem !important;
+  font-size: 0.78rem !important;
+  line-height: 1.4 !important;
+  color: #0F172A;
+  border-bottom: 1px solid #F1F5F9;
+  vertical-align: middle;
+}
+
+.sago-classic-theme main table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Chuẩn hóa mọi nhãn trạng thái (Status Badges) luôn nằm gọn trên 1 dòng, không xuống dòng */
+.sago-classic-theme main table td span[class*="px-"],
+.sago-classic-theme main table td span[class*="py-"],
+.sago-classic-theme main table td span[class*="rounded"],
+.sago-classic-theme main span[class*="rounded-lg"][class*="px-"],
+.sago-classic-theme main span[class*="rounded-md"][class*="px-"],
+.sago-classic-theme main span[class*="rounded-full"][class*="px-"] {
+  white-space: nowrap !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 0.5rem !important;
+}
+
+/* ============================================================================
+   3. UNIFIED COMPACT BUTTONS & INPUTS (NÚT BẤM & Ô NHẬP ĐỒNG ĐỀU)
+   ============================================================================ */
+button:not(:disabled),
+a[role="button"] {
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px) scale(0.988);
+}
+
+/* Chuẩn hóa kích thước tất cả các nút hành động trong vùng làm việc main (trừ HUD tương tác 3D) */
+.sago-classic-theme main button[class*="px-"]:not([data-interactive="true"] *),
+.sago-classic-theme main a[class*="px-"][class*="py-"]:not([data-interactive="true"] *),
+.sago-classic-theme main a[class*="px-"][class*="h-"]:not([data-interactive="true"] *) {
+  font-size: 0.75rem !important; /* ~11px gọn sắc nét */
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  padding-top: 0.34rem !important;
+  padding-bottom: 0.34rem !important;
+  padding-left: 0.62rem !important;
+  padding-right: 0.62rem !important;
+  border-radius: 0.625rem !important; /* 10px bo góc hiện đại */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  white-space: nowrap;
+}
+
+/* Giới hạn chiều rộng các ô select trên thanh công cụ để toàn bộ bộ lọc luôn nằm gọn trên 1 dòng */
+.sago-classic-theme main select:not(.w-full) {
+  max-width: 175px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Chuẩn hóa icon bên trong nút bấm trong main */
+.sago-classic-theme main button[class*="px-"]:not([data-interactive="true"] *) svg,
+.sago-classic-theme main a[class*="px-"][class*="py-"]:not([data-interactive="true"] *) svg {
+  width: 0.88rem !important;
+  height: 0.88rem !important;
+  flex-shrink: 0;
+}
+
+/* Chuẩn hóa các ô input, select, textarea trong main */
+.sago-classic-theme main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([data-interactive="true"] *),
+.sago-classic-theme main select:not([data-interactive="true"] *),
+.sago-classic-theme main textarea:not([data-interactive="true"] *) {
+  font-size: 0.78rem !important;
+  border-radius: 0.625rem !important;
+}
+
+.sago-classic-theme main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="text-"]):not([data-interactive="true"] *),
+.sago-classic-theme main select:not([class*="text-"]):not([data-interactive="true"] *),
+.sago-classic-theme main textarea:not([class*="text-"]):not([data-interactive="true"] *) {
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.sago-classic-theme main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([data-interactive="true"] *):focus,
+.sago-classic-theme main select:not([data-interactive="true"] *):focus,
+.sago-classic-theme main textarea:not([data-interactive="true"] *):focus {
+  outline: none;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+/* ============================================================================
+   4. 3D PAGE TRANSITIONS & KEYFRAME ANIMATIONS
+   ============================================================================ */
+.perspective-stage {
+  position: relative;
+}
+
+@keyframes sagoPageEnter3D {
+  0% {
+    opacity: 0;
+    transform: perspective(1400px) translateY(10px) scale(0.995);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes cobaltProgressShimmer {
+  0% {
+    transform: translateX(-65%) scaleX(0.35);
+    opacity: 0.95;
+  }
+  60% {
+    transform: translateX(15%) scaleX(0.85);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%) scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes float3DGentle {
+  0%, 100% {
+    transform: translateY(0px) rotateX(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotateX(0.8deg);
+  }
+}
+
+.sago-page-transition-3d {
+  animation: sagoPageEnter3D 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-rose-progress,
+.animate-gold-progress {
+  animation: cobaltProgressShimmer 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-float-3d {
+  animation: float3DGentle 4.5s ease-in-out infinite;
+}
+
+/* ============================================================================
+   5. PLATINUM GLASSMORPHISM & FLOATING SURFACES
+   ============================================================================ */
+.glass-panel,
+.sago-glass-panel,
+.sago-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid #E2E8F0;
+  border-radius: 0.875rem !important;
+  box-shadow:
+    0 8px 24px -6px rgba(15, 23, 42, 0.05),
+    0 2px 8px -2px rgba(15, 23, 42, 0.03),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.98);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.glass-panel:hover,
+.sago-glass-panel:hover,
+.sago-card:hover {
+  border-color: #CBD5E1;
+  box-shadow:
+    0 12px 28px -8px rgba(15, 23, 42, 0.08),
+    0 4px 12px -3px rgba(37, 99, 235, 0.06),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 1);
+}
+
+.card-3d-hover {
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-3d-hover:hover {
+  transform: perspective(1000px) translateY(-2px) scale(1.004);
+  box-shadow:
+    0 14px 30px -10px rgba(15, 23, 42, 0.09),
+    0 6px 16px -4px rgba(37, 99, 235, 0.08),
+    0 0 0 1px rgba(37, 99, 235, 0.25);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid #E2E8F0;
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.glass-drawer {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-left: 1px solid #E2E8F0;
+  box-shadow:
+    -12px 0 36px rgba(15, 23, 42, 0.10),
+    inset 1px 0 0 rgba(255, 255, 255, 0.98);
+}
+
+.floating-white-surface,
+.sago-white-surface,
+.floating-table-card {
+  background: var(--surface-white);
+  border: 1px solid var(--surface-white-border);
+  border-radius: 0.875rem !important;
+  box-shadow: var(--surface-white-shadow);
+  transition:
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.floating-white-surface:hover,
+.sago-white-surface:hover {
+  border-color: #CBD5E1;
+}
+
+.floating-map-stage {
+  background:
+    radial-gradient(circle at 50% 45%, #FFFFFF 0%, #F8FAFC 68%, #F1F5F9 100%);
+  border: 1px solid #E2E8F0;
+  border-radius: 1rem;
+  box-shadow:
+    0 16px 38px -10px rgba(15, 23, 42, 0.07),
+    0 4px 14px -3px rgba(37, 99, 235, 0.04),
+    inset 0 2px 4px 0 rgba(255, 255, 255, 1);
+}
+
+/* ============================================================================
+   6. UNIFIED MODERN COBALT COLOR HARMONIZATION (ĐỒNG BỘ NÚT & NHÃN TOÀN HỆ THỐNG)
+   ============================================================================ */
+
+/* Đồng bộ các nút hành động chính (Primary Solid Buttons) về Xanh Dương Công Nghệ Cobalt (#2563EB -> #1D4ED8) */
+.sago-classic-theme .bg-blue-600,
+.sago-classic-theme .bg-sky-600,
+.sago-classic-theme .bg-indigo-600,
+.sago-classic-theme .bg-pink-600,
+.sago-classic-theme .bg-\[\#8C6828\],
+.sago-classic-theme .bg-\[\#1E3A5F\],
+.sago-classic-theme .bg-\[\#0284C7\],
+.sago-classic-theme .bg-\[\#2563EB\],
+.sago-classic-theme .bg-\[\#D97706\],
+.sago-classic-theme .bg-\[\#B45309\],
+.sago-classic-theme .from-\[\#D97706\] {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+  box-shadow:
+    0 4px 12px -2px rgba(37, 99, 235, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sago-classic-theme .hover\:bg-blue-700:hover,
+.sago-classic-theme .hover\:bg-sky-700:hover,
+.sago-classic-theme .hover\:bg-indigo-700:hover,
+.sago-classic-theme .hover\:bg-pink-700:hover {
+  background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%) !important;
+  box-shadow:
+    0 6px 16px -3px rgba(29, 78, 216, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+/* Đồng bộ các nút phụ (Secondary Outline Buttons) trên nền trắng về viền Slate sắc nét */
+.sago-classic-theme main button.bg-white,
+.sago-classic-theme main a.bg-white {
+  background-color: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #1E293B !important;
+}
+
+.sago-classic-theme main button.bg-white:hover,
+.sago-classic-theme main a.bg-white:hover {
+  background-color: #EFF6FF !important;
+  border-color: #60A5FA !important;
+  color: #1D4ED8 !important;
+}
+
+/* Chuyển các lớp pink/gold cũ về Cobalt Blue / Cool Slate */
+.sago-classic-theme .bg-pink-50,
+.sago-classic-theme .bg-pink-50\/80,
+.sago-classic-theme .bg-pink-50\/70,
+.sago-classic-theme .bg-pink-50\/60,
+.sago-classic-theme .bg-pink-50\/50,
+.sago-classic-theme .bg-\[\#FAF5E8\],
+.sago-classic-theme .bg-\[\#F8F3E6\],
+.sago-classic-theme .bg-\[\#F7F3E8\],
+.sago-classic-theme .bg-\[\#FDFBF7\] {
+  background-color: #F8FAFC !important;
+}
+
+.sago-classic-theme .bg-pink-100,
+.sago-classic-theme .bg-\[\#F5EFE2\] {
+  background-color: #EFF6FF !important;
+}
+
+.sago-classic-theme .text-pink-600,
+.sago-classic-theme .text-pink-500,
+.sago-classic-theme .text-\[\#8C6828\],
+.sago-classic-theme .text-\[\#9A7B3E\] {
+  color: #2563EB !important;
+}
+
+.sago-classic-theme .text-pink-700,
+.sago-classic-theme .text-pink-800,
+.sago-classic-theme .text-\[\#1E3A5F\] {
+  color: #1D4ED8 !important;
+}
+
+.sago-classic-theme .border-pink-100,
+.sago-classic-theme .border-pink-200,
+.sago-classic-theme .border-pink-300,
+.sago-classic-theme .border-\[\#D6C7A5\],
+.sago-classic-theme .border-\[\#E5DEC9\],
+.sago-classic-theme .border-\[\#D4C5A9\] {
+  border-color: #E2E8F0 !important;
+}
+
+.sago-classic-theme .border-pink-400,
+.sago-classic-theme .border-pink-500,
+.sago-classic-theme .border-\[\#C5A059\] {
+  border-color: #93C5FD !important;
+}
+
+/* ============================================================================
+   7. CUSTOM SCROLLBAR (COOL SLATE TINTED)
+   ============================================================================ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(37, 99, 235, 0.55);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

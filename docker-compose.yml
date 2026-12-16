@@ -1,0 +1,42 @@
+services:
+  # 1. Cơ sở dữ liệu chính PostgreSQL 16 (Tích hợp pg_trgm & uuid-ossp)
+  postgres:
+    image: postgres:16-alpine
+    container_name: sago_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: sago_admin
+      POSTGRES_PASSWORD: sago_password_2026
+      POSTGRES_DB: sago_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sago_admin -d sago_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Redis 7 cho Cache phiên & Hàng đợi tác vụ BullMQ
+  redis:
+    image: redis:7-alpine
+    container_name: sago_redis
+    restart: always
+    command: redis-server --appendonly yes
+    ports:
+      - "6382:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    name: sago_postgres_data
+  redis_data:
+    name: sago_redis_data

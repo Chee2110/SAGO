@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng Chú Thích Từ Viết Tắt Hệ Thống SAGO ERP</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+    }
+    body {
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      background: #F4F6F9;
+      color: #0F172A;
+      padding: 28px 24px 48px;
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+    .header-box {
+      background: linear-gradient(135deg, #0F172A, #1E3A8A);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+    }
+    .header-box h1 {
+      font-size: 22px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+    .header-box p {
+      font-size: 13.5px;
+      color: #93C5FD;
+      font-weight: 600;
+    }
+    .search-input {
+      width: 340px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1.5px solid #60A5FA;
+      background: rgba(255, 255, 255, 0.96);
+      color: #0F172A;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+    }
+    .section-card {
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .section-title {
+      font-size: 16.5px;
+      font-weight: 900;
+      color: #1E3A8A;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #E2E8F0;
+    }
+    .glossary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .glossary-table th {
+      background: #0F172A;
+      color: #FFFFFF;
+      text-align: left;
+      padding: 10px 14px;
+      font-weight: 800;
+    }
+    .glossary-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: top;
+    }
+    .glossary-table tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+    .col-term { width: 150px; }
+    .col-en { width: 250px; }
+    .col-route { width: 190px; }
+    .term-badge {
+      display: inline-block;
+      background: #FEF2F2;
+      color: #DC2626;
+      border: 1px solid #FCA5A5;
+      font-weight: 900;
+      font-size: 13.5px;
+      padding: 2px 9px;
+      border-radius: 6px;
+    }
+    .en-text {
+      font-style: italic;
+      font-weight: 700;
+      color: #334155;
+    }
+    .red-hl {
+      color: #DC2626;
+      font-weight: 800;
+    }
+    code {
+      font-family: Consolas, monospace;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header-box">
+      <div>
+        <h1>BẢNG CHÚ THÍCH CÁC TỪ VIẾT TẮT &amp; THUẬT NGỮ HỆ THỐNG SAGO ERP</h1>
+        <p>Giải nghĩa chi tiết 43 từ viết tắt chuyên ngành trên giao diện, báo cáo và bộ Slide hướng dẫn</p>
+      </div>
+      <div>
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Gõ từ viết tắt cần tra (VD: CPQ, MO, ePOD, ROP...)" oninput="filterTerms()">
+      </div>
+    </header>
+
+    <!-- NHÓM 1 -->
+    <section class="section-card">
+      <h2 class="section-title">1. Nhóm Tên Các Phân Hệ Cốt Lõi (Core Modules)</h2>
+      <table class="glossary-table">
+        <thead>
+          <tr>
+            <th class="col-term">Từ Viết Tắt</th>
+            <th class="col-en">Tên Tiếng Anh Đầy Đủ</th>
+            <th>Nghĩa Tiếng Việt &amp; Vai Trò Trong Hệ Thống SAGO</th>
+            <th class="col-route">Trang Áp Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="term-row">
+            <td><span class="term-badge">ERP</span></td>
+            <td class="en-text">Enterprise Resource Planning</td>
+            <td><b>Hệ thống Hoạch định Nguồn lực Doanh nghiệp</b>: Nền tảng quản trị hợp nhất toàn bộ 9 phòng ban trên một cơ sở dữ liệu duy nhất.</td>
+            <td>Toàn hệ thống</td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">CRM</span></td>
+            <td class="en-text">Customer Relationship Management</td>
+            <td><b>Quản trị Quan hệ Khách hàng</b>: Quản lý hồ sơ đối tác B2B, mã số thuế, phân hạng đại lý và <span class="red-hl">hạn mức tín dụng công nợ</span>.</td>
+            <td><code>/crm/customers</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">CPQ</span></td>
+            <td class="en-text">Configure, Price, Quote</td>
+            <td><b>Cấu hình – Định giá – Báo giá tự động</b>: Chọn mác thép, nhập kích thước, chọn công đoạn gia công để máy <span class="red-hl">tự tính giá vốn và biên lợi nhuận</span>.</td>
+            <td><code>/crm/quotes</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">OMS</span></td>
+            <td class="en-text">Order Management System</td>
+            <td><b>Hệ thống Quản lý Đơn hàng</b>: Điều phối vòng đời đơn hàng qua <span class="red-hl">12 trạng thái chuẩn</span>, tách/gộp đơn và kiểm tra tồn kho tức thì.</td>
+            <td><code>/orders</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">MES</span></td>
+            <td class="en-text">Manufacturing Execution System</td>
+            <td><b>Hệ thống Điều hành Sản xuất</b>: Quản lý lệnh sản xuất dưới xưởng, phân bổ máy cắt/chấn CNC, theo dõi tiến độ và phế liệu thực tế.</td>
+            <td><code>/production</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">WMS</span></td>
+            <td class="en-text">Warehouse Management System</td>
+            <td><b>Hệ thống Quản lý Kho vận</b>: Quản lý nhập – xuất – tồn kho theo vị trí kệ, số lô/cuộn thép và <span class="red-hl">tồn kho kép 2 đơn vị tính</span>.</td>
+            <td><code>/inventory</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">TMS</span></td>
+            <td class="en-text">Transportation Management System</td>
+            <td><b>Hệ thống Quản lý Vận tải</b>: Xếp tuyến, ghép đơn hàng theo tải trọng xe tải/đầu kéo, giám sát GPS và ký nhận giao hàng.</td>
+            <td><code>/trips</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">SCF</span></td>
+            <td class="en-text">Supply Chain Finance</td>
+            <td><b>Tài chính Chuỗi cung ứng</b>: Quản lý dòng tiền thu – chi, tuổi nợ phải thu/phải trả và đối soát công nợ 3 chiều.</td>
+            <td><code>/finance</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- NHÓM 2 -->
+    <section class="section-card">
+      <h2 class="section-title">2. Nhóm Kinh Doanh, Báo Giá &amp; Đơn Hàng (Sales &amp; Orders)</h2>
+      <table class="glossary-table">
+        <thead>
+          <tr>
+            <th class="col-term">Từ Viết Tắt</th>
+            <th class="col-en">Tên Tiếng Anh Đầy Đủ</th>
+            <th>Nghĩa Tiếng Việt &amp; Giải Thích Dễ Hiểu</th>
+            <th class="col-route">Trang Áp Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="term-row">
+            <td><span class="term-badge">B2B</span></td>
+            <td class="en-text">Business-to-Business</td>
+            <td><b>Giao dịch Doanh nghiệp với Doanh nghiệp</b>: Khách hàng là các tổng thầu xây dựng, công ty cơ khí, nhà máy sản xuất, đại lý.</td>
+            <td><code>/crm/customers</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">PO</span></td>
+            <td class="en-text">Purchase Order</td>
+            <td><b>Đơn Đặt Hàng Mua</b>: Văn bản/file đơn đặt hàng do Khách hàng gửi cho SAGO (hoặc đơn SAGO đặt mua phôi thép từ nhà cung cấp).</td>
+            <td><code>/orders/create</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">SO</span></td>
+            <td class="en-text">Sales Order</td>
+            <td><b>Đơn Hàng Bán</b> (ký hiệu <code>#SO-...</code>): Mã đơn hàng bán ra trên hệ thống SAGO sau khi đã tiếp nhận PO của khách hàng.</td>
+            <td><code>/orders</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">PR</span></td>
+            <td class="en-text">Purchase Requisition</td>
+            <td><b>Yêu cầu Mua sắm Vật tư</b>: Phiếu đề nghị Phòng Mua hàng nhập thêm phôi thép khi kho báo thiếu hàng cho sản xuất.</td>
+            <td><code>/inventory</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">BOM</span></td>
+            <td class="en-text">Bill of Materials</td>
+            <td><b>Định mức Nguyên vật liệu</b>: Bảng kê chi tiết các loại thép, phụ kiện, sơn và khối lượng cần thiết để chế tạo 1 đơn hàng.</td>
+            <td><code>/crm/quotes</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">AI OCR</span></td>
+            <td class="en-text">Optical Character Recognition</td>
+            <td><b>Nhận diện Văn bản bằng AI</b>: Đọc file PDF/Ảnh đơn hàng PO hoặc bản vẽ CAD để <span class="red-hl">tự động bóc tách thành bảng hàng hóa</span>, không cần gõ tay.</td>
+            <td><code>/orders/create</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">SLA</span></td>
+            <td class="en-text">Service Level Agreement</td>
+            <td><b>Cam kết Thời gian Phục vụ / Giao hàng</b>: Hạn chót cam kết phải xử lý xong tác vụ hoặc giao hàng tới công trường khách hàng.</td>
+            <td><code>/dashboard</code>, <code>/trips</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- NHÓM 3 -->
+    <section class="section-card">
+      <h2 class="section-title">3. Nhóm Sản Xuất, Kỹ Thuật &amp; Chất Lượng (Manufacturing &amp; QC)</h2>
+      <table class="glossary-table">
+        <thead>
+          <tr>
+            <th class="col-term">Từ Viết Tắt</th>
+            <th class="col-en">Tên Tiếng Anh Đầy Đủ</th>
+            <th>Nghĩa Tiếng Việt &amp; Giải Thích Dễ Hiểu</th>
+            <th class="col-route">Trang Áp Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="term-row">
+            <td><span class="term-badge">MO</span></td>
+            <td class="en-text">Manufacturing Order</td>
+            <td><b>Lệnh Sản Xuất</b> (ký hiệu <code>MO-...</code>): Lệnh giao việc xuống xưởng (cắt bao nhiêu tấm, chấn hình gì, chạy trên máy CNC nào).</td>
+            <td><code>/production</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">CNC</span></td>
+            <td class="en-text">Computer Numerical Control</td>
+            <td><b>Máy Gia công Cơ khí Tự động</b>: Các máy cắt Laser Fiber, máy chấn Amada, máy cắt Plasma lập trình bằng máy tính.</td>
+            <td><code>/production</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">CAD</span></td>
+            <td class="en-text">Computer-Aided Design</td>
+            <td><b>Bản vẽ Kỹ thuật số</b>: File bản vẽ thiết kế chi tiết cơ khí/kết cấu thép do khách hàng gửi hoặc Phòng Kỹ thuật thiết kế.</td>
+            <td><code>/crm/quotes</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">OEE</span></td>
+            <td class="en-text">Overall Equipment Effectiveness</td>
+            <td><b>Hiệu suất Thiết bị Tổng thể</b>: Chỉ số đo lường % công suất hoạt động hiệu quả của dàn máy CNC tại nhà máy (mục tiêu &ge; 85%).</td>
+            <td><code>/dashboard</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">QC / QC_PASSED</span></td>
+            <td class="en-text">Quality Control Passed</td>
+            <td><b>Đạt Chuẩn Kiểm Định QC</b>: Xác nhận lô hàng đã kiểm tra đạt chuẩn 100%, <span class="red-hl">mở khóa cho phép nhập kho thành phẩm và đi giao</span>.</td>
+            <td><code>/production</code>, <code>/trips</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">NCR</span></td>
+            <td class="en-text">Non-Conformance Report</td>
+            <td><b>Biên bản Báo lỗi Không phù hợp</b>: Phiếu ghi nhận hàng gia công bị lỗi (sai kích thước, lệch màu sơn) bắt buộc xưởng làm lại.</td>
+            <td><code>/production</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">Andon</span></td>
+            <td class="en-text">Andon Alert System</td>
+            <td><b>Hệ thống Báo động Sự cố Xưởng</b>: Nút bấm khẩn cấp trên màn hình xưởng khi máy CNC hỏng hoặc thiếu phôi, báo đỏ lên trung tâm.</td>
+            <td><code>/production/workboard</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- NHÓM 4 -->
+    <section class="section-card">
+      <h2 class="section-title">4. Nhóm Kho Vận &amp; Điều Phối Giao Nhận (Inventory &amp; Logistics)</h2>
+      <table class="glossary-table">
+        <thead>
+          <tr>
+            <th class="col-term">Từ Viết Tắt</th>
+            <th class="col-en">Tên Tiếng Anh Đầy Đủ</th>
+            <th>Nghĩa Tiếng Việt &amp; Giải Thích Dễ Hiểu</th>
+            <th class="col-route">Trang Áp Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="term-row">
+            <td><span class="term-badge">SKU</span></td>
+            <td class="en-text">Stock Keeping Unit</td>
+            <td><b>Mã Định danh Vật tư / Hàng hóa</b>: Mã duy nhất cho từng quy cách thép (VD: Thép tấm SS400 dày 10mm là 1 mã SKU riêng).</td>
+            <td><code>/inventory</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">Dual-UoM</span></td>
+            <td class="en-text">Dual Unit of Measure</td>
+            <td><b>Đơn vị Tính Kép (2 đơn vị song song)</b>: Quản lý tồn kho thép đồng thời bằng <span class="red-hl">Đơn vị đếm (Tấm/Cây/Cuộn)</span> và <span class="red-hl">Khối lượng cân (Kg/Tấn)</span>.</td>
+            <td><code>/inventory</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">ATP</span></td>
+            <td class="en-text">Available-to-Promise</td>
+            <td><b>Tồn kho Khả dụng</b>: Lượng hàng thực sự còn tự do để nhận đơn mới (<span class="red-hl">Tồn Khả Dụng = Tồn Thực Tế − Hàng Đã Giữ Chỗ</span>).</td>
+            <td><code>/inventory</code>, <code>/orders</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">Allocated</span></td>
+            <td class="en-text">Allocated / Reserved Stock</td>
+            <td><b>Hàng Đã Giữ Chỗ</b>: Lượng vật tư trong kho đã bị khóa lại để dành riêng cho các đơn hàng đã duyệt, đơn khác không lấy chồng lên được.</td>
+            <td><code>/inventory</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">ROP</span></td>
+            <td class="en-text">Reorder Point</td>
+            <td><b>Điểm Đặt hàng lại (Tồn kho An toàn tối thiểu)</b>: Ngưỡng cảnh báo; khi tồn kho tụt xuống chạm mức ROP thì <span class="red-hl">phải mua bù ngay</span>.</td>
+            <td><code>/inventory</code>, <code>/dashboard</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">GIS / GPS</span></td>
+            <td class="en-text">Geographic Info / Global Positioning</td>
+            <td><b>Bản đồ Địa lý &amp; Định vị Vệ tinh</b>: Hệ thống theo dõi tọa độ, hướng di chuyển và vận tốc thực tế của đội xe tải trên bản đồ vệ tinh.</td>
+            <td><code>/dashboard</code>, <code>/trips</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">ETA / OTD</span></td>
+            <td class="en-text">Estimated Arrival / On-Time Delivery</td>
+            <td><b>Giờ Dự kiến Đến công trường (ETA)</b> và <b>Tỷ lệ % Giao hàng Đúng hạn cam kết (OTD)</b>.</td>
+            <td><code>/trips</code>, <code>/dashboard</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">ePOD</span></td>
+            <td class="en-text">Electronic Proof of Delivery</td>
+            <td><b>Biên bản Giao hàng Điện tử</b>: Bằng chứng giao hàng thành công gồm <span class="red-hl">ảnh chụp hạ hàng, phiếu cân thực tế và chữ ký điện tử</span> tại công trường.</td>
+            <td><code>/trips</code>, <code>/finance</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- NHÓM 5 -->
+    <section class="section-card">
+      <h2 class="section-title">5. Nhóm Tài Chính, Quản Trị &amp; Bảo Mật (Finance &amp; Admin)</h2>
+      <table class="glossary-table">
+        <thead>
+          <tr>
+            <th class="col-term">Từ Viết Tắt</th>
+            <th class="col-en">Tên Tiếng Anh Đầy Đủ</th>
+            <th>Nghĩa Tiếng Việt &amp; Giải Thích Dễ Hiểu</th>
+            <th class="col-route">Trang Áp Dụng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="term-row">
+            <td><span class="term-badge">3-Way Match</span></td>
+            <td class="en-text">Three-Way Matching</td>
+            <td><b>Đối soát 3 Chiều tự động</b>: Quy tắc kế toán chỉ chốt công nợ khi khớp đủ 3 chứng từ: <span class="red-hl">(1) Đơn hàng PO – (2) Phiếu Xuất Kho – (3) Biên bản ePOD</span>.</td>
+            <td><code>/finance/reconciliation</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">AR / AP / Aging</span></td>
+            <td class="en-text">Accounts Receivable / Payable / Aging</td>
+            <td><b>Công nợ Phải thu khách hàng (AR)</b>, <b>Phải trả nhà cung cấp (AP)</b> và <b>Báo cáo Tuổi nợ quá hạn (Aging)</b>.</td>
+            <td><code>/finance</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">RBAC</span></td>
+            <td class="en-text">Role-Based Access Control</td>
+            <td><b>Phân quyền theo Vai trò Chức danh</b>: Quy định nhân viên thuộc phòng nào chỉ nhìn thấy và bấm được các chức năng được cấp phép.</td>
+            <td><code>/settings/roles</code></td>
+          </tr>
+          <tr class="term-row">
+            <td><span class="term-badge">Audit Logs</span></td>
+            <td class="en-text">Security Audit Trail Logs</td>
+            <td><b>Nhật ký Kiểm toán Bảo mật</b>: Tự động ghi vết bất biến mọi thao tác nhạy cảm (<span class="red-hl">ai sửa giá, duyệt công nợ, IP nào, Giá trị cũ → Giá trị mới</span>).</td>
+            <td><code>/settings/audit-logs</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    function filterTerms() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const rows = document.querySelectorAll('.term-row');
+      rows.forEach((row) => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = !q || text.includes(q) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

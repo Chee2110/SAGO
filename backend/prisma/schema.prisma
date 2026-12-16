@@ -1,0 +1,525 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  code        RoleCode @unique
+  name        String
+  description String?
+  permissions Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id               String     @id @default(uuid())
+  email            String     @unique
+  passwordHash     String
+  fullName         String
+  phone            String?
+  avatarUrl        String?
+  roleCode         RoleCode   @default(SAL)
+  isActive         Boolean    @default(true)
+  twoFactorEnabled Boolean    @default(false)
+  twoFactorSecret  String?
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  auditLogs        AuditLog[]
+  ordersCreated    Order[]    @relation("OrderCreator")
+  tripsDispatched  Trip[]     @relation("DispatcherTrips")
+  tripsAssigned    Trip[]     @relation("DriverTrips")
+  role             Role       @relation(fields: [roleCode], references: [code])
+
+  @@map("users")
+}
+
+model Customer {
+  id               String   @id @default(uuid())
+  customerCode     String   @unique
+  name             String
+  taxId            String?
+  phone            String
+  email            String?
+  address          String
+  latitude         Decimal? @db.Decimal(10, 7)
+  longitude        Decimal? @db.Decimal(10, 7)
+  creditLimit      Decimal  @default(0) @db.Decimal(15, 2)
+  currentDebt      Decimal  @default(0) @db.Decimal(15, 2)
+  paymentTermsDays Int      @default(30)
+  customerTier     String   @default("STANDARD")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  orders           Order[]
+
+  @@map("customers")
+}
+
+model MasterItem {
+  id              String          @id @default(uuid())
+  sku             String          @unique
+  name            String
+  category        ItemCategory    @default(STEEL_PLATE)
+  primaryUom      String
+  secondaryUom    String          @default("kg")
+  conversionRatio Decimal         @default(1.0) @db.Decimal(10, 4)
+  standardLength  Decimal?        @db.Decimal(10, 2)
+  standardWidth   Decimal?        @db.Decimal(10, 2)
+  thickness       Decimal?        @db.Decimal(10, 2)
+  density         Decimal?        @default(7.85) @db.Decimal(6, 3)
+  unitPrice       Decimal         @default(0) @db.Decimal(15, 2)
+  minStockAlert   Decimal         @default(0) @db.Decimal(12, 3)
+  maxStockLevel   Decimal         @default(1000) @db.Decimal(12, 3)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  inventoryItems  InventoryItem[]
+  orderItems      OrderItem[]
+
+  @@map("master_items")
+}
+
+model InventoryItem {
+  id             String     @id @default(uuid())
+  itemId         String
+  warehouseCode  String     @default("WH-MAIN")
+  binLocation    String?
+  lotNumber      String
+  batchNumber    String?
+  physicalQty    Decimal    @default(0) @db.Decimal(12, 3)
+  reservedQty    Decimal    @default(0) @db.Decimal(12, 3)
+  availableQty   Decimal    @default(0) @db.Decimal(12, 3)
+  expirationDate DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  item           MasterItem @relation(fields: [itemId], references: [id])
+
+  @@unique([itemId, warehouseCode, lotNumber])
+  @@map("inventory_items")
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  orderNumber     String      @unique
+  customerId      String
+  status          OrderStatus @default(DRAFT)
+  totalAmount     Decimal     @default(0) @db.Decimal(15, 2)
+  depositRequired Decimal     @default(0) @db.Decimal(15, 2)
+  depositPaid     Decimal     @default(0) @db.Decimal(15, 2)
+  deliveryAddress String
+  deliveryLat     Decimal?    @db.Decimal(10, 7)
+  deliveryLng     Decimal?    @db.Decimal(10, 7)
+  slaDeliveryDate DateTime?
+  breakdownData   Json?
+  customFields    Json?
+  createdById     String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+  createdBy       User        @relation("OrderCreator", fields: [createdById], references: [id])
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  tripStops       TripStop[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String      @id @default(uuid())
+  orderId        String
+  itemId         String?
+  productName    String
+  orderQty       Decimal     @db.Decimal(12, 3)
+  uom            String
+  unitPrice      Decimal     @db.Decimal(15, 2)
+  lineTotal      Decimal     @db.Decimal(15, 2)
+  technicalSpecs Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  item           MasterItem? @relation(fields: [itemId], references: [id])
+  order          Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_items")
+}
+
+model Trip {
+  id                 String     @id @default(uuid())
+  tripNumber         String     @unique
+  vehiclePlate       String
+  driverId           String
+  dispatcherId       String
+  status             TripStatus @default(DRAFT_TRIP)
+  totalStops         Int        @default(0)
+  completedStops     Int        @default(0)
+  codAmountTotal     Decimal    @default(0) @db.Decimal(15, 2)
+  codAmountCollected Decimal    @default(0) @db.Decimal(15, 2)
+  routePolyline      String?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  stops              TripStop[]
+  dispatcher         User       @relation("DispatcherTrips", fields: [dispatcherId], references: [id])
+  driver             User       @relation("DriverTrips", fields: [driverId], references: [id])
+
+  @@map("trips")
+}
+
+model TripStop {
+  id            String     @id @default(uuid())
+  tripId        String
+  orderId       String
+  stopOrder     Int
+  customerName  String
+  address       String
+  latitude      Decimal    @db.Decimal(10, 7)
+  longitude     Decimal    @db.Decimal(10, 7)
+  status        StopStatus @default(PENDING)
+  arrivedAt     DateTime?
+  completedAt   DateTime?
+  failureReason String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  podRecord     PodRecord?
+  order         Order      @relation(fields: [orderId], references: [id])
+  trip          Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@map("trip_stops")
+}
+
+model PodRecord {
+  id            String   @id @default(uuid())
+  tripStopId    String   @unique
+  orderId       String
+  photoUrl      String
+  signatureUrl  String?
+  otpCode       String?
+  isOtpVerified Boolean  @default(false)
+  notes         String?
+  gpsLat        Decimal? @db.Decimal(10, 7)
+  gpsLng        Decimal? @db.Decimal(10, 7)
+  submittedAt   DateTime @default(now())
+  tripStop      TripStop @relation(fields: [tripStopId], references: [id], onDelete: Cascade)
+
+  @@map("pod_records")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  userEmail  String?
+  action     String
+  resource   String
+  resourceId String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
+
+// =========================================================================
+// MỤC B9 (SETTING_CUSTOMIZE.PDF TRANG 15-16): KIẾN TRÚC CSDL LAI HYBRID CPQ
+// =========================================================================
+
+// 1. Bảng lưu cấu hình mẫu Bảng tính Dự toán theo ngành nghề (Admin cấu hình)
+model CostEstimationTemplate {
+  id           String                @id @default(uuid())
+  code         String                @unique
+  name         String
+  industryType String                // "ALUMINUM_GLASS", "SHEET_METAL", "PRECISION_CNC", "PACKAGING_FURNITURE"
+  version      Int                   @default(1)
+  groupsSchema Json                  // Lưu cấu trúc Nhóm I->VI, danh sách cột và công thức AST
+  isActive     Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  estimations  OrderCostEstimation[]
+
+  @@map("cost_estimation_templates")
+}
+
+// 2. Bảng lưu Bảng đơn giá bậc thang & Hạn hiệu lực (Tiered Price List & Validity)
+model PriceListRule {
+  id             String    @id @default(uuid())
+  code           String    @unique // VD: "LASER_CUT_SS400", "PB-2026-Q4-V2"
+  name           String
+  uom            String    // "Mét", "Nhát", "Kg", "m2"
+  pricingType    String    // "FLAT_TIER" | "STEPPED_TIER"
+  tiersData      Json      // [{"min": 0, "max": 100, "price": 5000}, {"min": 101, "max": null, "price": 4000}]
+  effectiveDate  DateTime
+  expirationDate DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("price_list_rules")
+}
+
+// 3. Bảng lưu Kết quả Dự toán Chi phí của từng Dòng Đơn hàng (Immutable Snapshot)
+model OrderCostEstimation {
+  id              String                  @id @default(uuid())
+  orderLineId     String                  @unique
+  templateId      String
+  templateVersion Int
+  breakdownData   Json                    // Lưu toàn bộ cây chi tiết tính toán A4 (JSONB + GIN Index)
+  totalDirectCost Decimal                 @db.Decimal(18, 2)
+  overheadPercent Decimal                 @db.Decimal(5, 2)
+  cogsFloorPrice  Decimal                 @db.Decimal(18, 2)
+  finalSellPrice  Decimal                 @db.Decimal(18, 2)
+  grossMarginPct  Decimal                 @db.Decimal(5, 2)
+  isLocked        Boolean                 @default(false) // True khi đơn chuyển sang CONFIRMED
+  lockedAt        DateTime?
+  lockedByUserId  String?
+  createdAt       DateTime                @default(now())
+  template        CostEstimationTemplate  @relation(fields: [templateId], references: [id])
+
+  @@index([breakdownData], type: Gin)
+  @@map("order_cost_estimations")
+}
+
+// 4. Bảng lưu Cấu hình 12 Module Cài đặt Cá nhân hóa Doanh nghiệp (SETTING_CUSTOMIZE v2.2)
+model CompanySetting {
+  id          String   @id @default(uuid())
+  settingKey  String   @unique // VD: "ENTERPRISE_PROFILE", "ORDER_RULES", "PRICING_POLICY", "CUSTOM_FIELDS"
+  settingData Json
+  updatedAt   DateTime @updatedAt
+
+  @@map("company_settings")
+}
+
+// =========================================================================
+// CÁC BẢNG NGHIỆP VỤ MỞ RỘNG (R&D CAD, MES, CMMS, SRM, PROCUREMENT, QC, RMA)
+// =========================================================================
+
+model TechnicalDrawing {
+  id            String    @id @default(uuid())
+  drawingCode   String    @unique
+  title         String
+  revision      String    @default("Rev.01")
+  customerName  String
+  orderNumber   String?
+  materialGrade String
+  fileUrl       String
+  status        String    @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, ECR_CHANGE
+  hotspotsJson  Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  bomItems      BomItem[]
+
+  @@map("technical_drawings")
+}
+
+model BomItem {
+  id            String           @id @default(uuid())
+  drawingId     String
+  partNo        String
+  partName      String
+  materialGrade String
+  dimensionsMm  String
+  qtyPerUnit    Decimal          @db.Decimal(12, 3)
+  weightKg      Decimal          @db.Decimal(12, 3)
+  matchedSku    String?
+  confidencePct Int              @default(95)
+  drawing       TechnicalDrawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+
+  @@map("bom_items")
+}
+
+model ManufacturingOrder {
+  id            String   @id @default(uuid())
+  moNumber      String   @unique
+  orderNumber   String
+  productName   String
+  drawingCode   String
+  plannedQty    Int
+  completedQty  Int      @default(0)
+  scrapQty      Int      @default(0)
+  workCenter    String   // "LASER_CUT", "CNC_BEND", "ROBOT_WELD", "POWDER_COAT", "ASSEMBLY"
+  assignedShift String   @default("CA_1_SANG")
+  status        String   @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, QC_PENDING, COMPLETED, PAUSED
+  scheduledStart DateTime
+  scheduledEnd  DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("manufacturing_orders")
+}
+
+model Machine {
+  id                String   @id @default(uuid())
+  machineCode       String   @unique
+  name              String
+  workCenter        String
+  status            String   @default("RUNNING") // RUNNING, IDLE, MAINTENANCE, DOWNTIME
+  oeeAvailability   Decimal  @default(92.5) @db.Decimal(5, 2)
+  oeePerformance    Decimal  @default(88.0) @db.Decimal(5, 2)
+  oeeQuality        Decimal  @default(98.5) @db.Decimal(5, 2)
+  shotCounter       Int      @default(0)
+  maxShotsLimit     Int      @default(50000)
+  lastMaintenanceAt DateTime @default(now())
+  nextMaintenanceAt DateTime
+  updatedAt         DateTime @updatedAt
+
+  @@map("machines")
+}
+
+model Supplier {
+  id             String   @id @default(uuid())
+  supplierCode   String   @unique
+  name           String
+  taxId          String?
+  contactPerson  String
+  phone          String
+  email          String
+  category       String   // "STEEL_MILL", "ALUMINUM_EXTRUSION", "COATING_OUTSOURCE", "FASTENERS"
+  ratingScore    Decimal  @default(4.8) @db.Decimal(3, 2)
+  otdPercent     Decimal  @default(96.5) @db.Decimal(5, 2)
+  isoCertified   Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("suppliers")
+}
+
+model PurchaseRequest {
+  id            String   @id @default(uuid())
+  prNumber      String   @unique
+  sourceOrderNo String?
+  sku           String
+  itemName      String
+  requestedQty  Decimal  @db.Decimal(12, 3)
+  uom           String
+  estimatedCost Decimal  @db.Decimal(15, 2)
+  priority      String   @default("HIGH")
+  status        String   @default("PENDING_APPROVAL") // PENDING_APPROVAL, APPROVED, PO_CREATED
+  createdAt     DateTime @default(now())
+
+  @@map("purchase_requests")
+}
+
+model PurchaseOrder {
+  id               String   @id @default(uuid())
+  poNumber         String   @unique
+  supplierCode     String
+  supplierName     String
+  totalAmount      Decimal  @db.Decimal(15, 2)
+  expectedDelivery DateTime
+  status           String   @default("SENT_TO_VENDOR") // DRAFT, SENT_TO_VENDOR, CONFIRMED_BY_VENDOR, RECEIVED
+  itemsJson        Json
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("purchase_orders")
+}
+
+model QualityInspection {
+  id             String   @id @default(uuid())
+  inspectionCode String   @unique
+  stage          String   // "IQC", "FAI", "PQC", "OQC"
+  referenceNo    String   // MO Number or PO Number
+  lotNumber      String
+  productName    String
+  sampleSize     Int
+  passedQty      Int
+  defectQty      Int      @default(0)
+  measuredWeight Decimal? @db.Decimal(12, 3)
+  result         String   @default("PASSED") // PASSED, REJECTED, CONDITIONAL
+  inspectorName  String
+  coCqHash       String?
+  notes          String?
+  inspectedAt    DateTime @default(now())
+
+  @@map("quality_inspections")
+}
+
+model RmaRequest {
+  id               String   @id @default(uuid())
+  rmaNumber        String   @unique
+  orderNumber      String
+  customerName     String
+  productName      String
+  returnQty        Decimal  @db.Decimal(12, 3)
+  uom              String
+  reason           String
+  disposition      String   @default("REWORK") // REWORK, SCRAP, RESTOCK
+  creditMemoAmount Decimal  @default(0) @db.Decimal(15, 2)
+  status           String   @default("OPEN") // OPEN, INSPECTING, CREDIT_ISSUED, CLOSED
+  createdAt        DateTime @default(now())
+
+  @@map("rma_requests")
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  department String
+  title      String
+  message    String
+  severity   String   @default("INFO") // INFO, WARNING, CRITICAL, SUCCESS
+  isRead     Boolean  @default(false)
+  actionHref String?
+  createdAt  DateTime @default(now())
+
+  @@map("notifications")
+}
+
+enum OrderStatus {
+  DRAFT
+  PENDING_REVIEW
+  CONFIRMED
+  STOCK_CHECKING
+  IN_PRODUCTION
+  PRODUCED
+  STAGED_FOR_DELIVERY
+  IN_TRANSIT
+  DELIVERED
+  DELIVERY_FAILED
+  COMPLETED
+  CANCELLED
+}
+
+enum RoleCode {
+  ADM
+  SAL
+  ENG
+  WHS
+  PRD
+  DSP
+  DRV
+  PRT
+}
+
+enum TripStatus {
+  DRAFT_TRIP
+  DISPATCHED
+  LOADING
+  IN_TRANSIT
+  PARTIALLY_DELIVERED
+  ALL_DELIVERED
+  RECONCILED
+  CANCELLED
+}
+
+enum StopStatus {
+  PENDING
+  ARRIVED
+  DELIVERED
+  FAILED
+  SKIPPED
+}
+
+enum ItemCategory {
+  STEEL_PLATE
+  STEEL_PIPE
+  ALUMINUM_PROFILE
+  FASTENER
+  COATING_PAINT
+  FINISHED_GOOD
+  RAW_MATERIAL
+}
