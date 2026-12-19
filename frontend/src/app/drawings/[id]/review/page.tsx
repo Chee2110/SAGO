@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -282,9 +282,9 @@ export default function DualScreenDrawingReviewPage() {
       </div>
 
       {/* 2. BỐ CỤC CHIA ĐÔI ĐỐI XỨNG 50:50 (DUAL-SCREEN WORKSPACE) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
         {/* CỬA SỔ BÊN TRÁI (6 CỘT): INTERACTIVE CAD VIEWER + SVG BOUNDING BOX LAYER */}
-        <div className="xl:col-span-6 sago-white-surface rounded-2xl p-4 flex flex-col justify-between space-y-4">
+        <div className="xl:col-span-6 min-w-0 overflow-hidden sago-white-surface rounded-2xl p-4 flex flex-col justify-between space-y-4">
           {/* Thanh công cụ CAD Viewer */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-1.5">
@@ -590,7 +590,7 @@ export default function DualScreenDrawingReviewPage() {
         </div>
 
         {/* CỬA SỔ BÊN PHẢI (6 CỘT): BẢNG ĐỐI SOÁT BOM & KHỚP MÃ VẬT TƯ (BOM GRID) */}
-        <div className="xl:col-span-6 sago-white-surface rounded-2xl p-4 flex flex-col justify-between space-y-4">
+        <div className="xl:col-span-6 min-w-0 overflow-hidden sago-white-surface rounded-2xl p-4 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
@@ -737,7 +737,7 @@ export default function DualScreenDrawingReviewPage() {
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
                   placeholder="Gắn @mention ghi chú kỹ thuật..."
-                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
                 />
                 <button
                   type="button"
@@ -771,12 +771,12 @@ export default function DualScreenDrawingReviewPage() {
               <p className="text-[11px] text-indigo-950 bg-white p-2.5 rounded-lg border border-indigo-100 leading-relaxed">
                 {copilotAnswer}
               </p>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1.5 min-w-0">
                 <input
                   value={copilotQuery}
                   onChange={(e) => setCopilotQuery(e.target.value)}
                   placeholder="Hỏi yêu cầu nhiệt luyện, chiều dài đường hàn..."
-                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs"
                 />
                 <button
                   type="button"
@@ -787,7 +787,7 @@ export default function DualScreenDrawingReviewPage() {
                     );
                     setCopilotQuery('');
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer shrink-0"
                 >
                   Hỏi AI
                 </button>

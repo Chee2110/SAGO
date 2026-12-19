@@ -345,12 +345,8 @@ export default function AddOrEditProductPage() {
         ];
 
     saveProductStore({
-      categories: store.categories,
-      productTypes: store.productTypes,
-      brands: store.brands,
-      productGroups: store.productGroups,
+      ...store,
       products: nextProducts,
-      receipts: store.receipts,
     });
 
     setToastMsg(

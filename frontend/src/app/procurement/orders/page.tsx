@@ -112,7 +112,7 @@ export default function PurchaseOrdersHubPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -188,10 +188,10 @@ export default function PurchaseOrdersHubPage() {
                   </td>
                   <td className="py-4 px-4 max-w-xs text-slate-700 font-medium">{po.itemsSummary}</td>
                   <td className="py-4 px-4 text-right font-mono font-bold text-slate-900">
-                    {po.totalWeightKg.toLocaleString()} Kg
+                    {po.totalWeightKg.toLocaleString('vi-VN')} Kg
                   </td>
                   <td className="py-4 px-4 text-right font-mono font-black text-emerald-700">
-                    {po.totalAmountVnd.toLocaleString()} ₫
+                    {po.totalAmountVnd.toLocaleString('vi-VN')} ₫
                   </td>
                   <td className="py-4 px-4">
                     <div className="font-semibold text-slate-800">Hạn giao: {po.promisedDate}</div>

@@ -782,7 +782,7 @@ export default function SagoCampus3DScene({ onSwitchToFleetMap }: SagoCampus3DSc
           id: 'notif-proc-1',
           roomCode: 'PHONG_MUA_HANG',
           title: '4 đơn mua phôi thép & phụ kiện (PO NCC) sắp cập cảng',
-          detailContent: 'Lô hàng 45 tấn thép tấm Posco đang làm thủ tục入kho, sẵn sàng cấp phát cho ca sáng mai.',
+          detailContent: 'Lô hàng 45 tấn thép tấm Posco đang làm thủ tục nhập kho, sẵn sàng cấp phát cho ca sáng mai.',
           categoryLabel: 'Mua hàng NCC',
           timeLabel: '12 phút trước',
           severity: 'info',

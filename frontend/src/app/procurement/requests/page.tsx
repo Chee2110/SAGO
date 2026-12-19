@@ -151,7 +151,7 @@ export default function ProcurementRequestsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -276,15 +276,15 @@ export default function ProcurementRequestsPage() {
                     </div>
                   </td>
                   <td className="py-4 px-4 text-right font-mono">
-                    <div className="font-black text-rose-600">{pr.shortageKg.toLocaleString()} Kg</div>
+                    <div className="font-black text-rose-600">{pr.shortageKg.toLocaleString('vi-VN')} Kg</div>
                     <div className="text-[11px] text-slate-400">
-                      MOQ Nhà máy: {pr.moqTargetKg.toLocaleString()} Kg
+                      MOQ Nhà máy: {pr.moqTargetKg.toLocaleString('vi-VN')} Kg
                     </div>
                   </td>
                   <td className="py-4 px-4">
                     <div className="font-semibold text-slate-800">{pr.suggestedVendor}</div>
                     <div className="font-mono text-[11px] text-emerald-700 font-bold">
-                      {pr.unitPriceVnd.toLocaleString()} ₫/Kg
+                      {pr.unitPriceVnd.toLocaleString('vi-VN')} ₫/Kg
                     </div>
                   </td>
                   <td className="py-4 px-4 text-right">

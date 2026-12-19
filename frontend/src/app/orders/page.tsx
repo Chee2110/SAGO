@@ -69,6 +69,64 @@ const STATUS_BADGES: Record<string, { label: string; className: string; hex: str
   CANCELLED: { label: 'Đã hủy đơn', className: 'bg-rose-50 text-rose-700 border-rose-300', hex: '#F43F5E' },
 };
 
+const OFFLINE_FALLBACK_ORDERS: OrderItem[] = [
+  {
+    id: 'demo-so-1',
+    orderNumber: 'SO-2026-1082',
+    status: 'IN_PRODUCTION',
+    totalAmount: 485000000,
+    deliveryAddress: 'KCN Phú Mỹ 3, Bà Rịa - Vũng Tàu',
+    createdAt: '2026-11-20T08:30:00.000Z',
+    customer: { customerCode: 'KH-CTC-01', name: 'Tập đoàn Xây dựng Coteccons', phone: '028 3514 2255' },
+    createdBy: { fullName: 'Nguyễn Minh Quân' },
+    items: [{ id: 'i1' }, { id: 'i2' }, { id: 'i3' }],
+  },
+  {
+    id: 'demo-so-2',
+    orderNumber: 'SO-2026-1085',
+    status: 'PENDING_REVIEW',
+    totalAmount: 218500000,
+    deliveryAddress: 'KCN Nhơn Trạch 2, Đồng Nai',
+    createdAt: '2026-11-21T09:15:00.000Z',
+    customer: { customerCode: 'KH-DD-02', name: 'Công ty CP Cơ khí Đại Dũng', phone: '028 3754 1122' },
+    createdBy: { fullName: 'Trần Thị Thu Hà' },
+    items: [{ id: 'i4' }, { id: 'i5' }],
+  },
+  {
+    id: 'demo-so-3',
+    orderNumber: 'SO-2026-1088',
+    status: 'IN_TRANSIT',
+    totalAmount: 362000000,
+    deliveryAddress: 'KCN VSIP 2, Bình Dương',
+    createdAt: '2026-11-21T14:20:00.000Z',
+    customer: { customerCode: 'KH-ATAD-03', name: 'Công ty TNHH Kết cấu Thép ATAD', phone: '028 3926 0666' },
+    createdBy: { fullName: 'Lê Hoàng Nam' },
+    items: [{ id: 'i6' }, { id: 'i7' }],
+  },
+  {
+    id: 'demo-so-4',
+    orderNumber: 'SO-2026-1091',
+    status: 'RESERVED',
+    totalAmount: 145800000,
+    deliveryAddress: 'KCN Tân Bình, TP.HCM',
+    createdAt: '2026-11-22T10:05:00.000Z',
+    customer: { customerCode: 'KH-PT-04', name: 'Công ty Điện công nghiệp Phúc Thịnh', phone: '028 3815 9988' },
+    createdBy: { fullName: 'Nguyễn Minh Quân' },
+    items: [{ id: 'i8' }],
+  },
+  {
+    id: 'demo-so-5',
+    orderNumber: 'SO-2026-1094',
+    status: 'COMPLETED',
+    totalAmount: 590000000,
+    deliveryAddress: 'Khu Công Nghệ Cao, TP. Thủ Đức',
+    createdAt: '2026-11-18T16:40:00.000Z',
+    customer: { customerCode: 'KH-HBC-05', name: 'Tập đoàn Xây dựng Hòa Bình (HBC)', phone: '028 3932 5030' },
+    createdBy: { fullName: 'Trần Thị Thu Hà' },
+    items: [{ id: 'i9' }, { id: 'i10' }, { id: 'i11' }, { id: 'i12' }],
+  },
+];
+
 export default function OrdersListPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<OrderItem[]>([]);
@@ -96,6 +154,20 @@ export default function OrdersListPage() {
     return 'ENOUGH';
   };
 
+  const applyOfflineFallback = (qSearch = '', qStatus = '') => {
+    const q = qSearch.trim().toLowerCase();
+    const list = OFFLINE_FALLBACK_ORDERS.filter((o) => {
+      const matchStatus = !qStatus || o.status === qStatus;
+      const matchSearch =
+        !q ||
+        o.orderNumber.toLowerCase().includes(q) ||
+        (o.customer?.name || '').toLowerCase().includes(q);
+      return matchStatus && matchSearch;
+    });
+    setOrders(list);
+    setTotal(list.length);
+  };
+
   const fetchOrders = async (qSearch = search, qStatus = statusFilter) => {
     setLoading(true);
     try {
@@ -109,7 +181,8 @@ export default function OrdersListPage() {
       setTotal(res.meta?.total || 0);
       setCurrentPage(1);
     } catch {
-      // fallback gracefully when unauthenticated or offline
+      applyOfflineFallback(qSearch, qStatus);
+      setCurrentPage(1);
     } finally {
       setLoading(false);
     }
@@ -130,7 +203,10 @@ export default function OrdersListPage() {
         }
       })
       .catch(() => {
-        if (isMounted) setLoading(false);
+        if (isMounted) {
+          applyOfflineFallback('', statusFilter);
+          setLoading(false);
+        }
       });
 
     return () => {

@@ -88,7 +88,7 @@ export default function TripsHubPage() {
   }, []);
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -155,53 +155,53 @@ export default function TripsHubPage() {
       </div>
 
       {/* White Surface Table */}
-      <div className="sago-white-surface p-6 rounded-2xl border border-slate-200/80 shadow-md">
+      <div className="sago-white-surface p-5 rounded-2xl border border-slate-200/80 shadow-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
-                <th className="py-3.5 px-4">Mã Chuyến / Phương tiện</th>
-                <th className="py-3.5 px-4">Lộ trình Giao hàng (Multi-Stop)</th>
-                <th className="py-3.5 px-4 text-center">Tiến độ Điểm giao</th>
-                <th className="py-3.5 px-4 text-right">Tổng Trọng lượng</th>
-                <th className="py-3.5 px-4 text-right">Thu hộ COD</th>
-                <th className="py-3.5 px-4">Trạng thái / ETA</th>
-                <th className="py-3.5 px-4 text-right">Hành động</th>
+                <th className="py-3 px-3 whitespace-nowrap">Mã Chuyến / Phương tiện</th>
+                <th className="py-3 px-3">Lộ trình Giao hàng</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap">Tiến độ</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Trọng lượng</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Thu hộ COD</th>
+                <th className="py-3 px-3 whitespace-nowrap">Trạng thái / ETA</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Hành động</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {trips.map((t) => (
                 <tr key={t.id} className="hover:bg-slate-50/80">
-                  <td className="py-4 px-4">
-                    <div className="font-mono font-black text-blue-600 text-sm">{t.tripNo}</div>
-                    <div className="font-semibold text-slate-800">{t.vehicle}</div>
+                  <td className="py-3.5 px-3">
+                    <div className="font-mono font-black text-blue-600 text-xs whitespace-nowrap">{t.tripNo}</div>
+                    <div className="font-semibold text-slate-800 text-[11.5px]">{t.vehicle}</div>
                     <div className="text-[11px] text-slate-500">Tài xế: {t.driver}</div>
                   </td>
-                  <td className="py-4 px-4 font-medium text-slate-800 max-w-xs">{t.route}</td>
-                  <td className="py-4 px-4 text-center font-mono font-bold">
-                    {t.stopsCompleted} / {t.totalStops} điểm
+                  <td className="py-3.5 px-3 font-medium text-slate-800 max-w-[220px]">{t.route}</td>
+                  <td className="py-3.5 px-3 text-center font-mono font-bold whitespace-nowrap">
+                    {t.stopsCompleted}/{t.totalStops} điểm
                   </td>
-                  <td className="py-4 px-4 text-right font-mono font-bold text-slate-900">
-                    {t.weightKg.toLocaleString()} Kg
+                  <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                    {t.weightKg.toLocaleString('vi-VN')} Kg
                   </td>
-                  <td className="py-4 px-4 text-right font-mono font-bold text-emerald-700">
+                  <td className="py-3.5 px-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
                     {t.codAmount}
                   </td>
-                  <td className="py-4 px-4">
+                  <td className="py-3.5 px-3 whitespace-nowrap">
                     {t.status === "IN_TRANSIT" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 font-bold text-[11px] inline-flex items-center gap-1">
-                        <Navigation className="w-3 h-3" /> Đang giao ({t.eta})
+                      <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 font-bold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
+                        <Navigation className="w-3 h-3 shrink-0" /> Đang giao ({t.eta})
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px] inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Đã ký POD ({t.eta})
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Đã ký POD ({t.eta})
                       </span>
                     )}
                   </td>
-                  <td className="py-4 px-4 text-right">
+                  <td className="py-3.5 px-3 text-right whitespace-nowrap">
                     <Link
                       href="/trips/map-tracking"
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-600 text-white font-bold text-[11px]"
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-600 text-white font-bold text-[11px] whitespace-nowrap"
                     >
                       Định vị GPS
                     </Link>

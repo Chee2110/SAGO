@@ -113,7 +113,7 @@ export default function ThreeWayOcrMatchingPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-bold">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -155,9 +155,9 @@ export default function ThreeWayOcrMatchingPage() {
                   r.invoiceNo,
                   r.vendor,
                   `${r.poNo} / ${r.grnNo}`,
-                  `${r.grnActualWeightKg.toLocaleString()} Kg`,
-                  `${r.invoiceBilledWeightKg.toLocaleString()} Kg`,
-                  `${r.poUnitPrice.toLocaleString()} / ${r.invoiceUnitPrice.toLocaleString()} ₫`,
+                  `${r.grnActualWeightKg.toLocaleString('vi-VN')} Kg`,
+                  `${r.invoiceBilledWeightKg.toLocaleString('vi-VN')} Kg`,
+                  `${r.poUnitPrice.toLocaleString('vi-VN')} / ${r.invoiceUnitPrice.toLocaleString('vi-VN')} ₫`,
                   r.status === "MATCHED_100" ? "DUYỆT CHI" : "CHẶN THANH TOÁN",
                 ]),
               })
@@ -202,19 +202,19 @@ export default function ThreeWayOcrMatchingPage() {
                     <div className="text-emerald-700 font-bold">{r.grnNo}</div>
                   </td>
                   <td className="py-4 px-3 text-right font-mono font-bold text-emerald-700">
-                    {r.grnActualWeightKg.toLocaleString()} Kg
+                    {r.grnActualWeightKg.toLocaleString('vi-VN')} Kg
                   </td>
                   <td className="py-4 px-3 text-right font-mono font-black text-slate-900">
-                    {r.invoiceBilledWeightKg.toLocaleString()} Kg
+                    {r.invoiceBilledWeightKg.toLocaleString('vi-VN')} Kg
                   </td>
                   <td className="py-4 px-3 text-right font-mono">
-                    <div>PO: {r.poUnitPrice.toLocaleString()} ₫</div>
+                    <div>PO: {r.poUnitPrice.toLocaleString('vi-VN')} ₫</div>
                     <div
                       className={
                         r.invoiceUnitPrice > r.poUnitPrice ? "text-rose-600 font-black" : "text-emerald-700 font-bold"
                       }
                     >
-                      HĐ: {r.invoiceUnitPrice.toLocaleString()} ₫
+                      HĐ: {r.invoiceUnitPrice.toLocaleString('vi-VN')} ₫
                     </div>
                   </td>
                   <td className="py-4 px-3 max-w-xs">

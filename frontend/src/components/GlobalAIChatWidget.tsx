@@ -291,18 +291,18 @@ export default function GlobalAIChatWidget() {
 
   return (
     <>
-      {/* Floating Action Button */}
+      {/* Floating Action Button (Compact circular orb to avoid blocking bottom-right controls) */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-5 right-5 z-40 bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white border border-sky-400/50 px-3.5 py-2.5 rounded-full shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-all transform hover:scale-103 cursor-pointer group"
-          title="Mở AI Chatbox bóc tách bản vẽ & PO"
+          className="fixed bottom-4 right-4 z-40 w-11 h-11 rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white border border-sky-300/60 shadow-lg shadow-blue-600/30 flex items-center justify-center transition-all transform hover:scale-105 cursor-pointer group"
+          title="Hỏi AI Bóc Tách Bản Vẽ & PO"
+          aria-label="Hỏi AI Bóc Tách Bản Vẽ & PO"
         >
           <div className="relative">
-            <Sparkles className="w-4 h-4 text-sky-200 animate-pulse" />
+            <Sparkles className="w-5 h-5 text-sky-100" />
             <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-400 rounded-full border border-white"></span>
           </div>
-          <span className="text-[11.5px] font-bold pr-0.5 hidden sm:inline">Hỏi AI Bóc Tách Bản Vẽ &amp; PO</span>
         </button>
       )}
 

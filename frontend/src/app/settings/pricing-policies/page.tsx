@@ -78,7 +78,7 @@ export default function PricingPoliciesSettingPage() {
     'ROUND_MINUS_3',
   );
   const [salesMaxDiscount, setSalesMaxDiscount] = useState(3.0);
-  const [managerMaxDiscount, setManagerMaxDiscount] = useState(10.0);
+  const [managerMaxDiscount, setManagerMaxDiscount] = useState(7.0);
   const [priceBooks] = useState<PriceBookVersion[]>(INITIAL_PRICE_BOOKS);
 
   // B5.2: Tiered & Stepped Pricing Simulation

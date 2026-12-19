@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -594,7 +594,7 @@ export default function CreateOrderCpqWorkspacePage() {
           ? `Đã XÁC NHẬN ĐƠN (${autoOrderCode}): Khóa Snapshot giá (isLocked=TRUE) + Khóa giữ tồn kho WMS + Tự động phát hành Lệnh sản xuất MO sang xưởng MES!`
           : targetStatus === 'PENDING_REVIEW'
             ? `Đã gửi đơn ${autoOrderCode} vào luồng phê duyệt tự động (PENDING_REVIEW)!`
-            : `Đã lưu bản nháp đơn hàng ${autoOrderCode} (DRAFT - Không giữ kho, không sinh MO)!`,
+            : `Đã lưu bản nháp đơn hàng ${autoOrderCode} (Bản nháp - Không giữ kho, không sinh lệnh sản xuất)!`,
       );
 
       setTimeout(() => {
@@ -716,7 +716,7 @@ export default function CreateOrderCpqWorkspacePage() {
             className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 text-slate-500" />
-            <span>Lưu nháp (DRAFT)</span>
+            <span>Lưu bản nháp</span>
           </button>
           <button
             type="button"
@@ -2337,7 +2337,7 @@ export default function CreateOrderCpqWorkspacePage() {
                   className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  <span>1. Lưu nháp (DRAFT)</span>
+                  <span>1. Lưu bản nháp</span>
                 </button>
                 <button
                   type="button"

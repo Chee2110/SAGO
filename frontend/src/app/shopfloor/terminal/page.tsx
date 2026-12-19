@@ -62,7 +62,7 @@ export default function ShopfloorTabletTerminalPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Top Industrial Tablet Header */}
       <div className="sago-glass-panel p-5 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">

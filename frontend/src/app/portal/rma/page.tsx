@@ -109,13 +109,13 @@ export default function RmaReverseLogisticsPortalPage() {
       roomCode: "PHONG_KE_TOAN",
       deptName: "Cổng Logistics Ngược (RMA & Kế toán Công nợ)",
       categoryLabel: "PHÂN LUỒNG HÀNG TRẢ VỀ & CREDIT MEMO",
-      title: `Đã xử lý ${ticket.rmaNo} (${choice}) & Tự động phát hành Chứng từ giảm trừ công nợ ${cmCode} (${ticket.creditAmountVnd.toLocaleString()} ₫)`,
+      title: `Đã xử lý ${ticket.rmaNo} (${choice}) & Tự động phát hành Chứng từ giảm trừ công nợ ${cmCode} (${ticket.creditAmountVnd.toLocaleString('vi-VN')} ₫)`,
       accentColor: "#10b981",
     });
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -195,7 +195,7 @@ export default function RmaReverseLogisticsPortalPage() {
                       <div>
                         <span className="font-black text-emerald-700">{r.creditMemoNo}</span>
                         <div className="text-[11px] text-slate-600">
-                          -{r.creditAmountVnd.toLocaleString()} ₫
+                          -{r.creditAmountVnd.toLocaleString('vi-VN')} ₫
                         </div>
                       </div>
                     ) : (

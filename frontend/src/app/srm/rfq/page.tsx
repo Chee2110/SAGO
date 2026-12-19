@@ -101,7 +101,7 @@ export default function SrmRfqPortalPage() {
       roomCode: "PHONG_MUA_HANG",
       deptName: "Hội đồng Đấu thầu Mua hàng (e-RFQ)",
       categoryLabel: "CHỐT THẦU MUA THÉP (BID AWARD)",
-      title: `Đã trao gói thầu RFQ-2026-048 (20 Tấn SS400) cho ${bid.vendorName} với giá ${bid.unitPriceVnd.toLocaleString()} ₫/Kg`,
+      title: `Đã trao gói thầu RFQ-2026-048 (20 Tấn SS400) cho ${bid.vendorName} với giá ${bid.unitPriceVnd.toLocaleString('vi-VN')} ₫/Kg`,
       accentColor: "#10b981",
     });
   };
@@ -122,7 +122,7 @@ export default function SrmRfqPortalPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -156,8 +156,8 @@ export default function SrmRfqPortalPage() {
                 columns: ["Nhà cung cấp", "Đơn giá (₫/Kg)", "Tổng gói 20T", "Giao hàng", "Thanh toán", "Điểm AI"],
                 rows: bids.map((b) => [
                   b.vendorName,
-                  `${b.unitPriceVnd.toLocaleString()} ₫`,
-                  `${b.totalPriceVnd.toLocaleString()} ₫`,
+                  `${b.unitPriceVnd.toLocaleString('vi-VN')} ₫`,
+                  `${b.totalPriceVnd.toLocaleString('vi-VN')} ₫`,
                   `${b.leadTimeDays} ngày`,
                   b.paymentTerms,
                   `${b.aiScore}/100`,
@@ -216,13 +216,13 @@ export default function SrmRfqPortalPage() {
                   <div className="flex justify-between">
                     <span className="text-slate-500">1. Đơn giá chào thầu:</span>
                     <span className="font-mono font-black text-slate-900">
-                      {bid.unitPriceVnd.toLocaleString()} ₫/Kg
+                      {bid.unitPriceVnd.toLocaleString('vi-VN')} ₫/Kg
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Tổng giá trị gói (20T):</span>
                     <span className="font-mono font-bold text-emerald-700">
-                      {bid.totalPriceVnd.toLocaleString()} ₫
+                      {bid.totalPriceVnd.toLocaleString('vi-VN')} ₫
                     </span>
                   </div>
                   <div className="flex justify-between">

@@ -81,7 +81,7 @@ export default function TripReconciliationPage() {
       roomCode: "PHONG_KE_TOAN",
       deptName: "Phòng Kế toán & Quỹ Tiền mặt",
       categoryLabel: "ĐỐI SOÁT CHUYẾN XE & THU HỘ COD",
-      title: `Đã nghiệm thu quyết toán ${row.tripNo} (${row.driver}): Thu quỹ COD ${row.codCollected.toLocaleString()} ₫`,
+      title: `Đã nghiệm thu quyết toán ${row.tripNo} (${row.driver}): Thu quỹ COD ${row.codCollected.toLocaleString('vi-VN')} ₫`,
       accentColor: "#10b981",
     });
   };
@@ -103,7 +103,7 @@ export default function TripReconciliationPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -138,10 +138,10 @@ export default function TripReconciliationPage() {
                 rows: items.map((r) => [
                   r.tripNo,
                   `${r.driver} (${r.vehicle})`,
-                  `${r.fuelCost.toLocaleString()} ₫`,
-                  `${r.botTollFee.toLocaleString()} ₫`,
-                  `${r.craneAllowance.toLocaleString()} ₫`,
-                  `${r.codCollected.toLocaleString()} ₫`,
+                  `${r.fuelCost.toLocaleString('vi-VN')} ₫`,
+                  `${r.botTollFee.toLocaleString('vi-VN')} ₫`,
+                  `${r.craneAllowance.toLocaleString('vi-VN')} ₫`,
+                  `${r.codCollected.toLocaleString('vi-VN')} ₫`,
                   r.status === "SETTLED" ? "Đã quyết toán" : "Chờ nộp quỹ",
                 ]),
               })
@@ -182,11 +182,11 @@ export default function TripReconciliationPage() {
                       {r.driver} ({r.vehicle})
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-right font-mono">{r.fuelCost.toLocaleString()} ₫</td>
-                  <td className="py-4 px-4 text-right font-mono">{r.botTollFee.toLocaleString()} ₫</td>
-                  <td className="py-4 px-4 text-right font-mono">{r.craneAllowance.toLocaleString()} ₫</td>
+                  <td className="py-4 px-4 text-right font-mono">{r.fuelCost.toLocaleString('vi-VN')} ₫</td>
+                  <td className="py-4 px-4 text-right font-mono">{r.botTollFee.toLocaleString('vi-VN')} ₫</td>
+                  <td className="py-4 px-4 text-right font-mono">{r.craneAllowance.toLocaleString('vi-VN')} ₫</td>
                   <td className="py-4 px-4 text-right font-mono font-extrabold text-emerald-700">
-                    {r.codCollected.toLocaleString()} ₫
+                    {r.codCollected.toLocaleString('vi-VN')} ₫
                   </td>
                   <td className="py-4 px-4 text-right">
                     {r.status === "SETTLED" ? (

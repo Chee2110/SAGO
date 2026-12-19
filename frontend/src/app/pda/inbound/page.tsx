@@ -117,7 +117,7 @@ export default function PdaInboundPutawayPage() {
         ),
       );
       setToast(
-        `Đã xác nhận Nhập kệ Put-away lô ${scannedBarcode} (${actualPrimaryQty} ${activeTask.primaryUom} / ${actualWeightKg.toLocaleString()} Kg) vào vị trí ${targetBin}!`,
+        `Đã xác nhận Nhập kệ Put-away lô ${scannedBarcode} (${actualPrimaryQty} ${activeTask.primaryUom} / ${actualWeightKg.toLocaleString('vi-VN')} Kg) vào vị trí ${targetBin}!`,
       );
       setTimeout(() => setToast(null), 4000);
     } finally {
@@ -221,7 +221,7 @@ export default function PdaInboundPutawayPage() {
                     <div className="text-xs font-bold text-slate-900 mt-1">{t.itemName}</div>
                     <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
                       <span>
-                        Kỳ vọng: <strong>{t.expectedPrimaryQty} {t.primaryUom}</strong> ({t.expectedWeightKg.toLocaleString()} Kg)
+                        Kỳ vọng: <strong>{t.expectedPrimaryQty} {t.primaryUom}</strong> ({t.expectedWeightKg.toLocaleString('vi-VN')} Kg)
                       </span>
                       <span className="font-mono text-[#8C6828] font-bold">
                         {t.suggestedBin.split(' ')[0]}

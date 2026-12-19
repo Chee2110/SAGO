@@ -163,7 +163,7 @@ export default function MaintenanceCmmsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -248,7 +248,7 @@ export default function MaintenanceCmmsPage() {
                     <td className="py-3.5 px-4 w-72">
                       <div className="flex justify-between text-[11px] font-mono mb-1">
                         <span className="font-bold text-slate-900">
-                          {asset.currentShots.toLocaleString()} / {asset.maxShotsLimit.toLocaleString()} shots
+                          {asset.currentShots.toLocaleString('vi-VN')} / {asset.maxShotsLimit.toLocaleString('vi-VN')} shots
                         </span>
                         <span className="font-extrabold">{pct}%</span>
                       </div>

@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { loadProductStore } from '@/lib/productStore';
 
 interface PageTabsGroup {
   id: string;
@@ -32,6 +33,16 @@ const PAGE_TABS_GROUPS: PageTabsGroup[] = [
       { label: 'Danh sách Đơn hàng', href: '/orders' },
       { label: 'Lập Đơn & Quét Đơn mua hàng', href: '/orders/create' },
       { label: 'Tách & Gộp Đơn hàng', href: '/orders/split-merge' },
+    ],
+  },
+  {
+    id: 'products_sub',
+    accent: '#0D9488',
+    matchPaths: ['/products/inbound', '/products/new'],
+    tabs: [
+      { label: 'Quản lý hàng hóa', href: '/products' },
+      { label: 'Thêm / Sửa hàng hóa', href: '/products/new' },
+      { label: 'Nhập kho hàng hóa', href: '/products/inbound' },
     ],
   },
   {
@@ -98,20 +109,101 @@ const PAGE_TABS_GROUPS: PageTabsGroup[] = [
   },
 ];
 
+type ProductTabId = 'DANH_MUC' | 'LOAI_HANG_HOA' | 'THUONG_HIEU' | 'NHOM_HANG_HOA' | 'HANG_HOA';
+
+const PRODUCT_TABS: { id: ProductTabId; label: string }[] = [
+  { id: 'DANH_MUC', label: 'Danh mục' },
+  { id: 'LOAI_HANG_HOA', label: 'Loại hàng hóa' },
+  { id: 'THUONG_HIEU', label: 'Thương hiệu' },
+  { id: 'NHOM_HANG_HOA', label: 'Nhóm hàng hóa' },
+  { id: 'HANG_HOA', label: 'Hàng hóa' },
+];
+
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-  // Không hiển thị trên trang đăng nhập, trang chủ 3D (đã có cụm tab góc phải riêng),
-  // và trang Quản lý hàng hóa / Nhập kho hàng hóa (đã hiển thị 5 tab trực tiếp ở góc phải trên cùng của trang)
-  if (
-    !pathname ||
-    pathname === '/' ||
-    pathname.startsWith('/auth') ||
-    pathname.startsWith('/products') ||
-    pathname.startsWith('/settings/items') ||
-    pathname.startsWith('/settings/master-data')
-  ) {
+  const isProductsCatalogPage =
+    pathname === '/products' ||
+    pathname === '/settings/items' ||
+    pathname === '/settings/master-data';
+
+  const [productCounts, setProductCounts] = useState<Record<ProductTabId, number>>({
+    DANH_MUC: 0,
+    LOAI_HANG_HOA: 0,
+    THUONG_HIEU: 0,
+    NHOM_HANG_HOA: 0,
+    HANG_HOA: 0,
+  });
+
+  useEffect(() => {
+    if (!isProductsCatalogPage) return;
+    const refresh = () => {
+      const data = loadProductStore();
+      setProductCounts({
+        DANH_MUC: data.categories.length,
+        LOAI_HANG_HOA: data.productTypes.length,
+        THUONG_HIEU: data.brands.length,
+        NHOM_HANG_HOA: data.productGroups.length,
+        HANG_HOA: data.products.length,
+      });
+    };
+    refresh();
+    window.addEventListener('sago-product-store-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('sago-product-store-updated', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [isProductsCatalogPage]);
+
+  if (!pathname || pathname === '/' || pathname.startsWith('/auth')) {
     return null;
+  }
+
+  // Thanh chuyển 5 Tab đồng nhất cho Trang Quản lý Hàng hóa (/products, /settings/items, /settings/master-data)
+  if (isProductsCatalogPage) {
+    const rawTab = (searchParams.get('tab') || 'HANG_HOA') as ProductTabId;
+    const activeTab: ProductTabId = PRODUCT_TABS.some((t) => t.id === rawTab)
+      ? rawTab
+      : 'HANG_HOA';
+
+    return (
+      <div className="w-full h-14 px-6 bg-[#F4F6F9] flex items-center justify-end shrink-0 z-20 min-w-0">
+        <div className="inline-flex items-center gap-1 flex-nowrap overflow-x-auto max-w-full bg-white p-1 rounded-full border border-slate-200/90 shadow-xs">
+          {PRODUCT_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  router.replace(`${pathname}?tab=${tab.id}`, { scroll: false });
+                  window.dispatchEvent(
+                    new CustomEvent('sago-product-tab-change', { detail: tab.id }),
+                  );
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0D9488] text-white font-extrabold shadow-2xs'
+                    : 'bg-transparent text-slate-700 font-semibold hover:bg-slate-100'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {productCounts[tab.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
   }
 
   const matchedGroup = PAGE_TABS_GROUPS.find((g) =>
@@ -123,8 +215,8 @@ export default function Header() {
   }
 
   return (
-    <div className="w-full px-6 pt-3 pb-0 flex justify-end shrink-0 z-20">
-      <div className="inline-flex items-center gap-1.5 flex-wrap bg-white/95 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-200/90 shadow-xs">
+    <div className="w-full h-14 px-6 bg-[#F4F6F9] flex items-center justify-end shrink-0 z-20 min-w-0">
+      <div className="inline-flex items-center gap-1 flex-nowrap overflow-x-auto max-w-full bg-white p-1 rounded-full border border-slate-200/90 shadow-xs">
         {matchedGroup.tabs.map((tab) => {
           const isActive = pathname === tab.href;
           return (
@@ -135,7 +227,7 @@ export default function Header() {
                 backgroundColor: isActive ? matchedGroup.accent : 'transparent',
                 color: isActive ? '#FFFFFF' : '#334155',
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
+              className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 transition ${
                 isActive
                   ? 'font-extrabold shadow-2xs'
                   : 'font-semibold hover:bg-slate-100 text-slate-700'

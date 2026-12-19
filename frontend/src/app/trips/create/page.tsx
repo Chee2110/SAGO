@@ -115,7 +115,7 @@ export default function TripDispatcherCreatePage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-20">
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -188,7 +188,7 @@ export default function TripDispatcherCreatePage() {
 
                 <div className="flex items-center gap-4 mt-2 pt-2 border-t border-slate-100 text-xs font-mono">
                   <span className="font-bold text-slate-800">
-                    Trọng lượng cân thực tế: {o.weightKg.toLocaleString()} Kg
+                    Trọng lượng cân thực tế: {o.weightKg.toLocaleString("vi-VN")} Kg
                   </span>
                   <span className="font-bold text-indigo-700">
                     Chiều dài kiện lớn nhất: {o.maxLengthM.toFixed(1)} m
@@ -244,7 +244,7 @@ export default function TripDispatcherCreatePage() {
             <div>
               <div className="flex justify-between text-xs font-mono mb-1">
                 <span className="font-bold text-slate-700">
-                  Tải trọng ghép: {totalWeightKg.toLocaleString()} / {vehicleCapKg.toLocaleString()} Kg
+                  Tải trọng ghép: {totalWeightKg.toLocaleString("vi-VN")} / {vehicleCapKg.toLocaleString("vi-VN")} Kg
                 </span>
                 <span className={`font-black ${isWeightValid ? "text-emerald-600" : "text-rose-600"}`}>
                   {weightPct}%
@@ -258,15 +258,15 @@ export default function TripDispatcherCreatePage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-200">
               <span>Kiểm tra khổ dài lòng thùng ({vehicleBedLengthM}m):</span>
               {isLengthValid ? (
-                <span className="font-bold text-emerald-600 inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" /> Đạt (Kiện dài nhất {maxItemLengthM}m)
+                <span className="font-bold text-emerald-600 inline-flex items-center gap-1 whitespace-nowrap">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" /> Đạt (Kiện dài nhất {maxItemLengthM}m)
                 </span>
               ) : (
-                <span className="font-bold text-rose-600 inline-flex items-center gap-1">
-                  <AlertTriangle className="w-4 h-4" /> Quá khổ thùng ({maxItemLengthM}m &gt; {vehicleBedLengthM}m)!
+                <span className="font-bold text-rose-600 inline-flex items-center gap-1 whitespace-nowrap">
+                  <AlertTriangle className="w-4 h-4 shrink-0" /> Quá khổ thùng ({maxItemLengthM}m &gt; {vehicleBedLengthM}m)!
                 </span>
               )}
             </div>
