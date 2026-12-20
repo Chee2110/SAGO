@@ -20,7 +20,13 @@ start "SAGO Backend API (Port 4000)" cmd /k "cd /d backend && npm run start"
 timeout /t 3 /nobreak > nul
 
 echo.
-echo [3/3] Khởi động Web Control Tower Frontend (Port 3001)...
+echo [3/4] Khởi động BOSOL AI Drawing Engine (Port 8001)...
+start "SAGO BOSOL Drawing Engine (Port 8001)" cmd /k "cd /d bosol-drawing-engine && python server.py"
+
+timeout /t 2 /nobreak > nul
+
+echo.
+echo [4/4] Khởi động Web Control Tower Frontend (Port 3001)...
 start "SAGO Web Frontend (Port 3001)" cmd /k "cd /d frontend && npm run start"
 
 timeout /t 2 /nobreak > nul
@@ -28,11 +34,12 @@ timeout /t 2 /nobreak > nul
 echo.
 echo =======================================================
 echo  ✓ Đã khởi động xong toàn bộ hệ sinh thái SAGO!
-echo  - Frontend Web:    http://localhost:3001/auth/login
-echo  - Backend API:     http://localhost:4000
-echo  - Swagger Docs:    http://localhost:4000/api/docs
-echo  - CSDL PostgreSQL: localhost:5434 (sago_db)
-echo  - Redis Cache:     localhost:6382
+echo  - Frontend Web:       http://localhost:3001/auth/login
+echo  - Backend API:        http://localhost:4000
+echo  - BOSOL Drawing AI:   http://localhost:8001/api/drawing/health
+echo  - Swagger Docs:       http://localhost:4000/api/docs
+echo  - CSDL PostgreSQL:    localhost:5434 (sago_db)
+echo  - Redis Cache:        localhost:6382
 echo =======================================================
 echo.
 

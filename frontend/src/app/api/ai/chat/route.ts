@@ -129,6 +129,36 @@ export async function POST(req: NextRequest) {
     const filename = file?.name || '';
     const msgLower = message.toLowerCase();
 
+    // Khi người dùng gửi tệp bản vẽ PDF hoặc Ảnh mặt cắt trong Chat -> gọi thẳng Bộ máy bóc tách bản vẽ BOSOL AI (port 8001)
+    if (file && file.size > 0) {
+      try {
+        const bosolUrl = process.env.BOSOL_DRAWING_ENGINE_URL || 'http://localhost:8001';
+        const bosolForm = new FormData();
+        bosolForm.append('file', file, filename || 'drawing.pdf');
+        bosolForm.append('mode', 'auto');
+        const bosolRes = await fetch(`${bosolUrl}/api/drawing/analyze`, {
+          method: 'POST',
+          body: bosolForm,
+        });
+        if (bosolRes.ok) {
+          const raw = await bosolRes.json();
+          const rewrite = (s: unknown) =>
+            typeof s === 'string' ? s.replaceAll('/static/catalog_images/', '/api/bosol/image/') : s;
+          return NextResponse.json({
+            status: 'SUCCESS',
+            reply: rewrite(raw.reportMarkdown) || 'Đã phân tích bản vẽ bằng BOSOL AI.',
+            docType: raw.isCadDrawing ? 'CAD_DRAWING' : 'PDF_DOCUMENT',
+            extractedItems: raw.extractedItems || [],
+            titleBlock: raw.titleBlock || {},
+            pageImages: Array.isArray(raw.pageImages) ? raw.pageImages.map(rewrite) : [],
+            engine: raw.engine,
+          });
+        }
+      } catch {
+        // Fallback xuống luồng mặc định bên dưới nếu port 8001 chưa bật
+      }
+    }
+
     const isXingfaRequest =
       msgLower.includes('18 trang') ||
       msgLower.includes('xingfa') ||

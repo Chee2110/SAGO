@@ -1,0 +1,17 @@
+{
+  "stage": "vlm_running",
+  "total_pair_ids": 240,
+  "complete_pairs": 237,
+  "single_side_pair_ids": [
+    47,
+    48,
+    195
+  ],
+  "unique_indexed_pair_docs": 189,
+  "unique_md5_files_total": 377,
+  "vlm_cached_count": 312,
+  "vlm_pending_count": 65,
+  "stage1_seconds": 7.39,
+  "updated_at": "2026-11-21T01:33:55",
+  "last_processed_file": "14_DONHANG.pdf"
+}

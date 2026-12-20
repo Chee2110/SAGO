@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { exportToCsv, printA4Document } from '@/lib/exportUtils';
@@ -10,33 +10,52 @@ import {
   BrandRecord,
   ProductGroupRecord,
   ProductItem,
+  CatalogSummary,
   StockStatus,
-  loadProductStore,
-  saveProductStore,
+  catalogApi,
+  clearLegacyProductLocalStorage,
+  notifyCatalogUpdated,
 } from '@/lib/productStore';
 import {
   Package,
   Search,
   Filter,
   PlusCircle,
-  Scale,
   Download,
   Printer,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Layers,
   X,
   Edit3,
   Trash2,
   Eye,
-  QrCode,
   FolderTree,
   Award,
   Boxes,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Palette,
+  Loader2,
 } from 'lucide-react';
 
 type ActiveTabId = 'DANH_MUC' | 'LOAI_HANG_HOA' | 'THUONG_HIEU' | 'NHOM_HANG_HOA' | 'HANG_HOA';
+
+const PAGE_SIZE_OPTIONS = [10, 12, 20, 50, 100];
+
+function buildPageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = current <= 3 ? 2 : Math.max(2, current - 1);
+  const right = current <= 3 ? 4 : current >= total - 2 ? total - 1 : Math.min(total - 1, current + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 export default function ProductsManagementPage() {
   const router = useRouter();
@@ -66,85 +85,229 @@ export default function ProductsManagementPage() {
     return () => window.removeEventListener('sago-product-tab-change', onTabChange);
   }, []);
 
+  const [summary, setSummary] = useState<CatalogSummary>({
+    categoriesCount: 0,
+    typesCount: 0,
+    brandsCount: 0,
+    groupsCount: 0,
+    productsCount: 0,
+    variantsCount: 0,
+    receiptsCount: 0,
+    totalStockQty: 0,
+    totalWeightKg: 0,
+    totalInventoryValue: 0,
+    lowStockCount: 0,
+  });
+
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [productTypes, setProductTypes] = useState<ProductTypeRecord[]>([]);
   const [brands, setBrands] = useState<BrandRecord[]>([]);
   const [productGroups, setProductGroups] = useState<ProductGroupRecord[]>([]);
-  const [products, setProducts] = useState<ProductItem[]>([]);
 
-  // Bộ lọc ở Tab Hàng hóa
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageLimit, setPageLimit] = useState(12);
+  const [jumpPageInput, setJumpPageInput] = useState('');
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Bộ lọc & sắp xếp dòng tiêu đề ở Tab Hàng hóa (gửi thẳng lên PostgreSQL)
   const [filterCategory, setFilterCategory] = useState('ALL');
   const [filterType, setFilterType] = useState('ALL');
   const [filterBrand, setFilterBrand] = useState('ALL');
   const [filterGroup, setFilterGroup] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | StockStatus>('ALL');
-  const [search, setSearch] = useState('');
+  const [filterSkuInput, setFilterSkuInput] = useState('');
+  const [filterSku, setFilterSku] = useState('');
+  const [filterNameInput, setFilterNameInput] = useState('');
+  const [filterName, setFilterName] = useState('');
+  const [filterMinStockInput, setFilterMinStockInput] = useState('');
+  const [filterMinStock, setFilterMinStock] = useState('');
+  const [filterMinPriceInput, setFilterMinPriceInput] = useState('');
+  const [filterMinPrice, setFilterMinPrice] = useState('');
+  const [sortBy, setSortBy] = useState<'sku' | 'name' | 'stock' | 'price'>('sku');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const [selectedItem, setSelectedItem] = useState<ProductItem | null>(null);
+  const hasAnyFilter =
+    filterCategory !== 'ALL' ||
+    filterType !== 'ALL' ||
+    filterBrand !== 'ALL' ||
+    filterGroup !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    filterSkuInput.trim() !== '' ||
+    filterNameInput.trim() !== '' ||
+    filterMinStockInput.trim() !== '' ||
+    filterMinPriceInput.trim() !== '' ||
+    searchInput.trim() !== '';
+
+  const resetAllProductFilters = () => {
+    setFilterCategory('ALL');
+    setFilterType('ALL');
+    setFilterBrand('ALL');
+    setFilterGroup('ALL');
+    setStatusFilter('ALL');
+    setFilterSkuInput('');
+    setFilterSku('');
+    setFilterNameInput('');
+    setFilterName('');
+    setFilterMinStockInput('');
+    setFilterMinStock('');
+    setFilterMinPriceInput('');
+    setFilterMinPrice('');
+    setSearchInput('');
+    setSearchQuery('');
+    setPage(1);
+  };
+
+  const toggleSort = (col: 'sku' | 'name' | 'stock' | 'price') => {
+    if (sortBy === col) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir('asc');
+    }
+    setPage(1);
+  };
+
+  const sortArrow = (col: 'sku' | 'name' | 'stock' | 'price') =>
+    sortBy === col ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Modal cho 4 Tab phân loại (Danh mục / Loại hàng hóa / Thương hiệu / Nhóm hàng hóa)
+  // Modal cho 4 Tab phân loại
   const [isMetaModalOpen, setIsMetaModalOpen] = useState(false);
   const [metaModalTarget, setMetaModalTarget] =
     useState<Exclude<ActiveTabId, 'HANG_HOA'>>('DANH_MUC');
   const [editingMetaId, setEditingMetaId] = useState<string | null>(null);
   const [metaCode, setMetaCode] = useState('');
   const [metaName, setMetaName] = useState('');
-  const [metaParentCategory, setMetaParentCategory] = useState('');
+  const [metaParentCategoryCode, setMetaParentCategoryCode] = useState('');
   const [metaOriginOrUom, setMetaOriginOrUom] = useState('');
   const [metaDensity, setMetaDensity] = useState(7.85);
   const [metaDesc, setMetaDesc] = useState('');
-
-  const syncFromStore = () => {
-    const data = loadProductStore();
-    setCategories(data.categories);
-    setProductTypes(data.productTypes);
-    setBrands(data.brands);
-    setProductGroups(data.productGroups);
-    setProducts(data.products);
-    if (data.products.length > 0) {
-      setSelectedItem((prev) => {
-        if (!prev) return data.products[0];
-        return data.products.find((p) => p.id === prev.id) || data.products[0];
-      });
-    } else {
-      setSelectedItem(null);
-    }
-  };
-
-  useEffect(() => {
-    syncFromStore();
-    const handleStoreUpdate = () => syncFromStore();
-    window.addEventListener('sago-product-store-updated', handleStoreUpdate);
-    window.addEventListener('storage', handleStoreUpdate);
-    return () => {
-      window.removeEventListener('sago-product-store-updated', handleStoreUpdate);
-      window.removeEventListener('storage', handleStoreUpdate);
-    };
-  }, []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  // ==================== ĐIỀU HƯỚNG SANG TRANG RIÊNG THÊM / SỬA HÀNG HÓA (49 MỤC) ====================
-  const openCreateProductModal = () => {
-    router.push('/products/new');
+  const loadMetaAndSummary = useCallback(async () => {
+    try {
+      const [sum, cats, types, brs, grps] = await Promise.all([
+        catalogApi.getSummary(),
+        catalogApi.listCategories(),
+        catalogApi.listTypes(),
+        catalogApi.listBrands(),
+        catalogApi.listGroups(),
+      ]);
+      setSummary(sum);
+      setCategories(cats);
+      setProductTypes(types);
+      setBrands(brs);
+      setProductGroups(grps);
+      setLoadError(null);
+    } catch (e: any) {
+      setLoadError(e?.message || 'Không thể kết nối API danh mục hàng hóa (cổng 4000).');
+    }
+  }, []);
+
+  const loadProductsPage = useCallback(async () => {
+    setLoadingProducts(true);
+    try {
+      const res = await catalogApi.listProducts({
+        page,
+        limit: pageLimit,
+        search: searchQuery,
+        sku: filterSku,
+        name: filterName,
+        categoryCode: filterCategory,
+        typeCode: filterType,
+        brandCode: filterBrand,
+        groupCode: filterGroup,
+        status: statusFilter,
+        minStock: filterMinStock,
+        minPrice: filterMinPrice,
+        sortBy,
+        sortDir,
+      });
+      setProducts(res.data || []);
+      setTotalProducts(res.meta?.total || 0);
+      setTotalPages(res.meta?.totalPages || 1);
+      setLoadError(null);
+    } catch (e: any) {
+      setProducts([]);
+      setTotalProducts(0);
+      setTotalPages(1);
+      setLoadError(e?.message || 'Không thể tải danh sách hàng hóa từ PostgreSQL.');
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, [
+    page,
+    pageLimit,
+    searchQuery,
+    filterSku,
+    filterName,
+    filterCategory,
+    filterType,
+    filterBrand,
+    filterGroup,
+    statusFilter,
+    filterMinStock,
+    filterMinPrice,
+    sortBy,
+    sortDir,
+  ]);
+
+  useEffect(() => {
+    clearLegacyProductLocalStorage();
+    loadMetaAndSummary();
+  }, [loadMetaAndSummary]);
+
+  useEffect(() => {
+    loadProductsPage();
+  }, [loadProductsPage]);
+
+  // Debounce tìm kiếm tổng & lọc cột tiêu đề
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(searchInput);
+      setFilterSku(filterSkuInput);
+      setFilterName(filterNameInput);
+      setFilterMinStock(filterMinStockInput);
+      setFilterMinPrice(filterMinPriceInput);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [searchInput, filterSkuInput, filterNameInput, filterMinStockInput, filterMinPriceInput]);
+
+  useEffect(() => {
+    const onUpdated = () => {
+      loadMetaAndSummary();
+      loadProductsPage();
+    };
+    window.addEventListener('sago-product-store-updated', onUpdated);
+    return () => window.removeEventListener('sago-product-store-updated', onUpdated);
+  }, [loadMetaAndSummary, loadProductsPage]);
+
+  const handleDeleteProduct = async (item: ProductItem) => {
+    if (!window.confirm(`Xác nhận xóa hàng hóa "${item.code} - ${item.name}" và toàn bộ ${item.variantCount || 0} biến thể màu?`)) {
+      return;
+    }
+    try {
+      await catalogApi.deleteProduct(item.id);
+      showToast(`Đã xóa hàng hóa ${item.code} khỏi PostgreSQL!`);
+      notifyCatalogUpdated();
+    } catch (e: any) {
+      showToast(`Lỗi xóa hàng hóa: ${e?.message || 'Thất bại'}`);
+    }
   };
 
-  const openEditProductModal = (item: ProductItem) => {
-    router.push(`/products/new?edit=${encodeURIComponent(item.id)}`);
-  };
-
-  const handleDeleteProduct = (item: ProductItem) => {
-    const store = loadProductStore();
-    const nextProducts = store.products.filter((p) => p.id !== item.id);
-    saveProductStore({ ...store, products: nextProducts });
-    showToast(`Đã xóa hàng hóa ${item.code} khỏi danh mục!`);
-  };
-
-  // ==================== CRUD 4 TAB PHÂN LOẠI (DANH MỤC / LOẠI / THƯƠNG HIỆU / NHÓM) ====================
+  // ==================== CRUD 4 TAB PHÂN LOẠI ====================
   const openCreateMetaModalForTab = (targetTab: ActiveTabId) => {
     const resolvedTarget: Exclude<ActiveTabId, 'HANG_HOA'> =
       targetTab === 'HANG_HOA' ? 'DANH_MUC' : targetTab;
@@ -157,178 +320,153 @@ export default function ProductsManagementPage() {
       NHOM_HANG_HOA: 'NH',
     };
     const pfx = prefixMap[resolvedTarget];
-    setMetaCode(`${pfx}-${Math.floor(10 + Math.random() * 89)}`);
+    setMetaCode(`${pfx}${Math.floor(100 + Math.random() * 899)}`);
     setMetaName('');
-    setMetaParentCategory(categories[0]?.name || 'Kim loại Tấm & Cuộn');
-    setMetaOriginOrUom(resolvedTarget === 'THUONG_HIEU' ? 'Việt Nam' : 'Tấm');
+    setMetaParentCategoryCode(categories[0]?.code || '');
+    setMetaOriginOrUom(resolvedTarget === 'THUONG_HIEU' ? 'Việt Nam' : 'Chiếc');
     setMetaDensity(7.85);
     setMetaDesc('');
     setIsMetaModalOpen(true);
   };
 
   const openEditMetaModal = (rec: any) => {
-    if (activeTab !== 'HANG_HOA') {
-      setMetaModalTarget(activeTab);
-    }
+    if (activeTab !== 'HANG_HOA') setMetaModalTarget(activeTab);
     setEditingMetaId(rec.id);
     setMetaCode(rec.code);
     setMetaName(rec.name);
-    setMetaParentCategory(rec.categoryName || categories[0]?.name || '');
+    setMetaParentCategoryCode(rec.categoryCode || categories[0]?.code || '');
     setMetaOriginOrUom(rec.origin || rec.defaultUom || '');
     setMetaDensity(rec.defaultDensity || 7.85);
     setMetaDesc(rec.description || '');
     setIsMetaModalOpen(true);
   };
 
-  const handleSaveMeta = (e: React.FormEvent) => {
+  const handleSaveMeta = async (e: React.FormEvent) => {
     e.preventDefault();
-    const store = loadProductStore();
-    const id = editingMetaId || `META-${Date.now()}`;
-
-    if (metaModalTarget === 'DANH_MUC') {
-      const rec: CategoryRecord = {
-        id,
-        code: metaCode.trim().toUpperCase(),
-        name: metaName.trim(),
-        description: metaDesc.trim(),
-      };
-      const next = editingMetaId
-        ? store.categories.map((c) => (c.id === editingMetaId ? rec : c))
-        : [rec, ...store.categories];
-      saveProductStore({ ...store, categories: next });
-      showToast(`Đã lưu Danh mục "${rec.name}"!`);
-    } else if (metaModalTarget === 'LOAI_HANG_HOA') {
-      const rec: ProductTypeRecord = {
-        id,
-        code: metaCode.trim().toUpperCase(),
-        name: metaName.trim(),
-        categoryName: metaParentCategory,
-        description: metaDesc.trim(),
-      };
-      const next = editingMetaId
-        ? store.productTypes.map((c) => (c.id === editingMetaId ? rec : c))
-        : [rec, ...store.productTypes];
-      saveProductStore({ ...store, productTypes: next });
-      showToast(`Đã lưu Loại hàng hóa "${rec.name}"!`);
-    } else if (metaModalTarget === 'THUONG_HIEU') {
-      const rec: BrandRecord = {
-        id,
-        code: metaCode.trim().toUpperCase(),
-        name: metaName.trim(),
-        origin: metaOriginOrUom.trim() || 'Việt Nam',
-        description: metaDesc.trim(),
-      };
-      const next = editingMetaId
-        ? store.brands.map((c) => (c.id === editingMetaId ? rec : c))
-        : [rec, ...store.brands];
-      saveProductStore({ ...store, brands: next });
-      showToast(`Đã lưu Thương hiệu "${rec.name}"!`);
-    } else if (metaModalTarget === 'NHOM_HANG_HOA') {
-      const rec: ProductGroupRecord = {
-        id,
-        code: metaCode.trim().toUpperCase(),
-        name: metaName.trim(),
-        categoryName: metaParentCategory,
-        defaultUom: metaOriginOrUom.trim() || 'Tấm',
-        defaultDensity: Number(metaDensity) || 7.85,
-        description: metaDesc.trim(),
-      };
-      const next = editingMetaId
-        ? store.productGroups.map((c) => (c.id === editingMetaId ? rec : c))
-        : [rec, ...store.productGroups];
-      saveProductStore({ ...store, productGroups: next });
-      showToast(`Đã lưu Nhóm hàng hóa "${rec.name}"!`);
+    try {
+      if (metaModalTarget === 'DANH_MUC') {
+        const body = { code: metaCode.trim(), name: metaName.trim(), description: metaDesc.trim() };
+        if (editingMetaId) await catalogApi.updateCategory(editingMetaId, body);
+        else await catalogApi.createCategory(body);
+        showToast(`Đã lưu Danh mục "${metaName.trim()}"!`);
+      } else if (metaModalTarget === 'LOAI_HANG_HOA') {
+        const body = {
+          code: metaCode.trim(),
+          name: metaName.trim(),
+          categoryCode: metaParentCategoryCode || undefined,
+          description: metaDesc.trim(),
+        };
+        if (editingMetaId) await catalogApi.updateType(editingMetaId, body);
+        else await catalogApi.createType(body);
+        showToast(`Đã lưu Loại hàng hóa "${metaName.trim()}"!`);
+      } else if (metaModalTarget === 'THUONG_HIEU') {
+        const body = {
+          code: metaCode.trim(),
+          name: metaName.trim(),
+          origin: metaOriginOrUom.trim() || 'Việt Nam',
+          description: metaDesc.trim(),
+        };
+        if (editingMetaId) await catalogApi.updateBrand(editingMetaId, body);
+        else await catalogApi.createBrand(body);
+        showToast(`Đã lưu Thương hiệu "${metaName.trim()}"!`);
+      } else if (metaModalTarget === 'NHOM_HANG_HOA') {
+        const body = {
+          code: metaCode.trim(),
+          name: metaName.trim(),
+          categoryCode: metaParentCategoryCode || undefined,
+          defaultUom: metaOriginOrUom.trim() || 'Chiếc',
+          defaultDensity: Number(metaDensity) || 7.85,
+          description: metaDesc.trim(),
+        };
+        if (editingMetaId) await catalogApi.updateGroup(editingMetaId, body);
+        else await catalogApi.createGroup(body);
+        showToast(`Đã lưu Nhóm hàng hóa "${metaName.trim()}"!`);
+      }
+      setIsMetaModalOpen(false);
+      notifyCatalogUpdated();
+    } catch (err: any) {
+      showToast(`Lỗi lưu phân loại: ${err?.message || 'Thất bại'}`);
     }
-    setIsMetaModalOpen(false);
   };
 
-  const handleDeleteMeta = (id: string, label: string) => {
-    const store = loadProductStore();
-    if (activeTab === 'DANH_MUC') {
-      saveProductStore({
-        ...store,
-        categories: store.categories.filter((c) => c.id !== id),
-      });
-    } else if (activeTab === 'LOAI_HANG_HOA') {
-      saveProductStore({
-        ...store,
-        productTypes: store.productTypes.filter((c) => c.id !== id),
-      });
-    } else if (activeTab === 'THUONG_HIEU') {
-      saveProductStore({
-        ...store,
-        brands: store.brands.filter((c) => c.id !== id),
-      });
-    } else if (activeTab === 'NHOM_HANG_HOA') {
-      saveProductStore({
-        ...store,
-        productGroups: store.productGroups.filter((c) => c.id !== id),
-      });
+  const handleDeleteMeta = async (id: string, label: string) => {
+    if (!window.confirm(`Xác nhận xóa "${label}"?`)) return;
+    try {
+      if (activeTab === 'DANH_MUC') await catalogApi.deleteCategory(id);
+      else if (activeTab === 'LOAI_HANG_HOA') await catalogApi.deleteType(id);
+      else if (activeTab === 'THUONG_HIEU') await catalogApi.deleteBrand(id);
+      else if (activeTab === 'NHOM_HANG_HOA') await catalogApi.deleteGroup(id);
+      showToast(`Đã xóa "${label}" thành công!`);
+      notifyCatalogUpdated();
+    } catch (err: any) {
+      showToast(`Không thể xóa: ${err?.message || 'Đang có hàng hóa liên kết'}`);
     }
-    showToast(`Đã xóa "${label}" thành công!`);
   };
-
-  const filteredProducts = products.filter((item) => {
-    const matchCat = filterCategory === 'ALL' || item.categoryName === filterCategory;
-    const matchType = filterType === 'ALL' || item.typeName === filterType;
-    const matchBrand = filterBrand === 'ALL' || item.brandName === filterBrand;
-    const matchGroup = filterGroup === 'ALL' || item.groupName === filterGroup;
-    const matchStatus = statusFilter === 'ALL' || item.status === statusFilter;
-    const q = search.trim().toLowerCase();
-    const matchSearch =
-      !q ||
-      item.code.toLowerCase().includes(q) ||
-      item.name.toLowerCase().includes(q) ||
-      item.categoryName.toLowerCase().includes(q) ||
-      item.brandName.toLowerCase().includes(q) ||
-      item.groupName.toLowerCase().includes(q) ||
-      item.aiAliases.some((a) => a.toLowerCase().includes(q));
-    return matchCat && matchType && matchBrand && matchGroup && matchStatus && matchSearch;
-  });
-
-  const totalInventoryValue = products.reduce((sum, p) => sum + p.stockQty * p.costPrice, 0);
-  const totalWeightTon = products.reduce(
-    (sum, p) => sum + (p.stockQty * p.weightPerUnitKg) / 1000,
-    0,
-  );
-  const lowStockCount = products.filter((p) => p.status !== 'SAN_SANG').length;
 
   const getStatusBadge = (status: StockStatus) => {
     if (status === 'SAN_SANG') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span>Sẵn sàng giao</span>
+        <span
+          title="Sẵn sàng giao"
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap"
+        >
+          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+          <span>Sẵn sàng</span>
         </span>
       );
     }
     if (status === 'SAP_HET') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
-          <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-          <span>Sắp chạm tồn tối thiểu</span>
+        <span
+          title="Sắp hết hàng (≤ 10)"
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap"
+        >
+          <AlertTriangle className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+          <span>Sắp hết</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200 whitespace-nowrap">
-        <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
-        <span>Cần nhập bổ sung</span>
+      <span
+        title="Hết hàng (0)"
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 whitespace-nowrap"
+      >
+        <AlertTriangle className="w-2.5 h-2.5 text-rose-600 shrink-0" />
+        <span>Hết hàng</span>
       </span>
     );
   };
 
-  const TABS: { id: ActiveTabId; label: string; count: number; icon: React.ComponentType<any> }[] =
-    [
-      { id: 'DANH_MUC', label: 'Danh mục', count: categories.length, icon: FolderTree },
-      { id: 'LOAI_HANG_HOA', label: 'Loại hàng hóa', count: productTypes.length, icon: Layers },
-      { id: 'THUONG_HIEU', label: 'Thương hiệu', count: brands.length, icon: Award },
-      { id: 'NHOM_HANG_HOA', label: 'Nhóm hàng hóa', count: productGroups.length, icon: Boxes },
-      { id: 'HANG_HOA', label: 'Hàng hóa', count: products.length, icon: Package },
-    ];
+  const TABS: { id: ActiveTabId; label: string; icon: React.ComponentType<any> }[] = [
+    { id: 'DANH_MUC', label: 'Danh mục', icon: FolderTree },
+    { id: 'LOAI_HANG_HOA', label: 'Loại hàng hóa', icon: Layers },
+    { id: 'THUONG_HIEU', label: 'Thương hiệu', icon: Award },
+    { id: 'NHOM_HANG_HOA', label: 'Nhóm hàng hóa', icon: Boxes },
+    { id: 'HANG_HOA', label: 'Hàng hóa', icon: Package },
+  ];
+
+  const formatPriceRange = (item: ProductItem) => {
+    const min = Number(item.minSellPrice ?? item.sellPrice ?? 0);
+    const max = Number(item.maxSellPrice ?? item.sellPrice ?? 0);
+    if (max > min && min > 0) {
+      return `${min.toLocaleString('vi-VN')} – ${max.toLocaleString('vi-VN')} ₫`;
+    }
+    return `${(max || min).toLocaleString('vi-VN')} ₫`;
+  };
+
+  const startIdx = totalProducts === 0 ? 0 : (page - 1) * pageLimit + 1;
+  const endIdx = Math.min(totalProducts, page * pageLimit);
+  const handleJumpPage = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = parseInt(jumpPageInput, 10);
+    if (!Number.isNaN(n) && n >= 1) {
+      setPage(Math.min(totalPages, Math.max(1, n)));
+      setJumpPageInput('');
+    }
+  };
 
   return (
-    <div className="p-6 space-y-6 max-w-[1680px] mx-auto">
+    <div className="p-4 space-y-3.5 max-w-[1720px] mx-auto">
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5">
           <CheckCircle2 className="w-5 h-5 text-emerald-400" />
@@ -336,7 +474,14 @@ export default function ProductsManagementPage() {
         </div>
       )}
 
-      {/* 1. HEADER: TIÊU ĐỀ TRANG (5 TAB ĐÃ ĐỒNG BỘ LÊN THANH NAVBAR GÓC PHẢI TRÊN CÙNG) */}
+      {loadError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
+
+      {/* 1. TIÊU ĐỀ TRANG */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white flex items-center justify-center shadow-md shrink-0">
@@ -346,11 +491,12 @@ export default function ProductsManagementPage() {
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-lg font-extrabold text-slate-900">Quản lý Hàng hóa</h1>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 border border-teal-200 whitespace-nowrap">
-                Đồng bộ 2 Chiều với Nhập kho hàng hóa
+                PostgreSQL • {summary.productsCount.toLocaleString('vi-VN')} Mã hàng •{' '}
+                {summary.variantsCount.toLocaleString('vi-VN')} Biến thể màu
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Quản lý 5 phân lớp: Danh mục • Loại hàng hóa • Thương hiệu • Nhóm hàng hóa • Hàng hóa
+              Gộp mã hàng hóa trùng thành 1 sản phẩm gốc kèm đầy đủ biến thể màu sắc, giá bán, 6 giá khoán và ảnh nhúng Excel
             </p>
           </div>
         </div>
@@ -361,67 +507,61 @@ export default function ProductsManagementPage() {
         <div className="sago-card rounded-2xl p-4">
           <div className="text-xs font-bold text-slate-500 uppercase">Cấu trúc 5 Lớp Hàng hóa</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
-            {products.length} Hàng hóa
+            {summary.productsCount.toLocaleString('vi-VN')} Hàng hóa
           </div>
           <div className="text-[11px] text-teal-700 font-semibold mt-1">
-            {categories.length} Danh mục • {productTypes.length} Loại • {brands.length} Thương hiệu •{' '}
-            {productGroups.length} Nhóm
+            {summary.categoriesCount} Danh mục • {summary.typesCount} Loại • {summary.brandsCount} Thương hiệu •{' '}
+            {summary.groupsCount} Nhóm
           </div>
         </div>
 
         <div className="sago-card rounded-2xl p-4">
-          <div className="text-xs font-bold text-slate-500 uppercase">Tổng Trọng lượng Tồn kho</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">
-            {totalWeightTon.toFixed(1)} Tấn ({Math.round(totalWeightTon * 1000).toLocaleString('vi-VN')} Kg)
+          <div className="text-xs font-bold text-slate-500 uppercase">Biến thể Màu sắc (Dòng Excel)</div>
+          <div className="text-2xl font-extrabold text-indigo-700 mt-1 tabular-nums">
+            {summary.variantsCount.toLocaleString('vi-VN')} biến thể
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Tự động quy đổi song song từ Tấm/Cây/Chiếc sang Kg
+            Tổng tồn SL: {summary.totalStockQty.toLocaleString('vi-VN')} đơn vị
           </div>
         </div>
 
         <div className="sago-card rounded-2xl p-4">
-          <div className="text-xs font-bold text-slate-500 uppercase">Tổng Giá trị Tồn kho</div>
+          <div className="text-xs font-bold text-slate-500 uppercase">Tổng Giá trị Tồn kho (Giá nhập)</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
-            {(totalInventoryValue / 1e9).toFixed(2)} Tỷ VNĐ
+            {(summary.totalInventoryValue / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Tỷ VNĐ
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Tính theo đơn giá vốn chuẩn của từng mặt hàng
+            Tổng khối lượng quy đổi: {(summary.totalWeightKg / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tấn
           </div>
         </div>
 
         <div className="sago-card rounded-2xl p-4">
-          <div className="text-xs font-bold text-slate-500 uppercase">Cảnh báo Tồn tối thiểu</div>
+          <div className="text-xs font-bold text-slate-500 uppercase">Cảnh báo Tồn thấp (≤ 10)</div>
           <div className="text-2xl font-extrabold text-amber-600 mt-1 tabular-nums">
-            {lowStockCount} mặt hàng
+            {summary.lowStockCount.toLocaleString('vi-VN')} mặt hàng
           </div>
           <div className="text-[11px] text-amber-700 font-semibold mt-1">
-            Cần lập phiếu nhập kho bổ sung tại trang Nhập kho
+            Đã lập {summary.receiptsCount} phiếu nhập kho đồng bộ 2 chiều
           </div>
         </div>
       </div>
 
-      {/* 3. BẢNG DỮ LIỆU CỦA TAB ĐANG CHỌN & NÚT THÊM MỚI NỔI BẬT CỦA RIÊNG TAB ĐÓ */}
+      {/* 3. BẢNG DỮ LIỆU CỦA TAB ĐANG CHỌN */}
       <div className="sago-white-surface rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
         <div className="px-4 py-3.5 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-teal-50/40 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">
-              {activeTab === 'DANH_MUC' && 'Quản lý Danh mục Hàng hóa Gốc'}
-              {activeTab === 'LOAI_HANG_HOA' && 'Quản lý Loại hàng hóa'}
-              {activeTab === 'THUONG_HIEU' && 'Quản lý Thương hiệu & Nhà sản xuất'}
-              {activeTab === 'NHOM_HANG_HOA' && 'Quản lý Nhóm hàng hóa Chuyên môn'}
-              {activeTab === 'HANG_HOA' && 'Danh sách Hàng hóa Toàn hệ thống'}
+              {activeTab === 'DANH_MUC' && `Quản lý Danh mục Hàng hóa (${categories.length})`}
+              {activeTab === 'LOAI_HANG_HOA' && `Quản lý Loại hàng hóa (${productTypes.length})`}
+              {activeTab === 'THUONG_HIEU' && `Quản lý Thương hiệu & Nhà sản xuất (${brands.length})`}
+              {activeTab === 'NHOM_HANG_HOA' && `Quản lý Nhóm hàng hóa (${productGroups.length})`}
+              {activeTab === 'HANG_HOA' &&
+                `Danh sách Hàng hóa (${totalProducts.toLocaleString('vi-VN')} mã • Trang ${page}/${totalPages})`}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {activeTab === 'DANH_MUC' &&
-                'Phân loại cấp cao nhất cho toàn bộ nguyên vật liệu và thành phẩm trong nhà máy'}
-              {activeTab === 'LOAI_HANG_HOA' &&
-                'Phân loại theo bản chất sử dụng (Nguyên vật liệu chính, Thành phẩm gia công, Bán thành phẩm, Phụ kiện...)'}
-              {activeTab === 'THUONG_HIEU' &&
-                'Danh sách hãng sản xuất thép, nhôm, Inox, sơn công nghiệp và xưởng gia công'}
-              {activeTab === 'NHOM_HANG_HOA' &&
-                'Thiết lập đơn vị tính mặc định và tỷ trọng vật liệu chuẩn cho từng nhóm hàng'}
-              {activeTab === 'HANG_HOA' &&
-                'Tách riêng các cột Mã hàng hóa, Tên hàng hóa, Danh mục, Loại hàng hóa, Thương hiệu, Nhóm hàng hóa'}
+              {activeTab === 'HANG_HOA'
+                ? 'Nhấn vào từng dòng hoặc biểu tượng xem/sửa để mở hồ sơ chi tiết và biến thể màu sắc'
+                : 'Dữ liệu phân loại được liên kết trực tiếp với bảng Hàng hóa trên PostgreSQL'}
             </p>
           </div>
 
@@ -440,848 +580,910 @@ export default function ProductsManagementPage() {
                         'Loại Hàng Hóa',
                         'Thương Hiệu',
                         'Nhóm Hàng Hóa',
-                        'Quy Cách',
+                        'Số Màu',
                         'Đơn Vị',
-                        'Số Kg / 1 ĐV',
                         'Tồn Kho',
-                        'Giá Vốn',
-                        'Giá Bán',
+                        'Giá Bán Thấp Nhất',
+                        'Giá Bán Cao Nhất',
                       ],
-                      filteredProducts.map((p) => [
+                      products.map((p) => [
                         p.code,
                         p.name,
                         p.categoryName,
                         p.typeName,
                         p.brandName,
                         p.groupName,
-                        p.specText,
+                        p.variantCount || 1,
                         p.primaryUom,
-                        p.weightPerUnitKg,
                         p.stockQty,
-                        p.costPrice,
-                        p.sellPrice,
+                        p.minSellPrice ?? p.sellPrice,
+                        p.maxSellPrice ?? p.sellPrice,
                       ]),
                     )
                   }
                   className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-teal-700" />
-                  <span>Xuất Excel/CSV</span>
+                  <span>Xuất trang CSV</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() =>
                     printA4Document(
-                      'BẢNG QUẢN LÝ HÀNG HÓA TOÀN HỆ THỐNG',
-                      `<table>
-                        <thead>
-                          <tr>
-                            <th>Mã hàng</th>
-                            <th>Tên hàng hóa</th>
-                            <th>Danh mục</th>
-                            <th>Loại hàng</th>
-                            <th>Thương hiệu</th>
-                            <th>Nhóm hàng</th>
-                            <th>Tồn kho</th>
-                            <th>Giá vốn</th>
-                            <th>Giá bán</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          ${filteredProducts
-                            .map(
-                              (p) =>
-                                `<tr>
-                                  <td><strong>${p.code}</strong></td>
-                                  <td>${p.name}</td>
-                                  <td>${p.categoryName}</td>
-                                  <td>${p.typeName}</td>
-                                  <td>${p.brandName}</td>
-                                  <td>${p.groupName}</td>
-                                  <td><strong>${p.stockQty} ${p.primaryUom}</strong></td>
-                                  <td>${p.costPrice.toLocaleString('vi-VN')} ₫</td>
-                                  <td><strong>${p.sellPrice.toLocaleString('vi-VN')} ₫</strong></td>
-                                </tr>`,
-                            )
-                            .join('')}
-                        </tbody>
-                      </table>`,
+                      'BẢNG QUẢN LÝ HÀNG HÓA (TRANG ' + page + ')',
+                      `<table><thead><tr><th>Mã</th><th>Tên</th><th>Danh mục</th><th>Loại</th><th>Thương hiệu</th><th>Nhóm</th><th>Màu</th><th>Tồn</th><th>Giá bán</th></tr></thead><tbody>${products
+                        .map(
+                          (p) =>
+                            `<tr><td><b>${p.code}</b></td><td>${p.name}</td><td>${p.categoryName}</td><td>${p.typeName}</td><td>${p.brandName}</td><td>${p.groupName}</td><td>${p.variantCount || 1}</td><td>${p.stockQty.toLocaleString('vi-VN')} ${p.primaryUom}</td><td>${formatPriceRange(p)}</td></tr>`,
+                        )
+                        .join('')}</tbody></table>`,
                     )
                   }
                   className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 text-slate-600" />
-                  <span>In Bảng giá A4</span>
+                  <span>In A4</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => router.push('/products/new')}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#059669] hover:from-[#0F766E] hover:to-[#047857] text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Thêm hàng hóa</span>
                 </button>
               </>
             )}
 
-            {/* CHỈ HIỂN THỊ NÚT THÊM CỦA ĐÚNG TAB ĐANG ĐỨNG (NỔI BẬT RÕ RÀNG) */}
-            {activeTab === 'DANH_MUC' && (
+            {activeTab !== 'HANG_HOA' && (
               <button
                 type="button"
-                onClick={() => openCreateMetaModalForTab('DANH_MUC')}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#059669] hover:from-[#0F766E] hover:to-[#047857] text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-teal-600/25 ring-2 ring-teal-200 hover:scale-[1.02] transition cursor-pointer whitespace-nowrap"
+                onClick={() => openCreateMetaModalForTab(activeTab)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#059669] hover:from-[#0F766E] hover:to-[#047857] text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>+ Thêm Danh mục Mới</span>
-              </button>
-            )}
-
-            {activeTab === 'LOAI_HANG_HOA' && (
-              <button
-                type="button"
-                onClick={() => openCreateMetaModalForTab('LOAI_HANG_HOA')}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-indigo-600/25 ring-2 ring-indigo-200 hover:scale-[1.02] transition cursor-pointer whitespace-nowrap"
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>+ Thêm Loại hàng hóa Mới</span>
-              </button>
-            )}
-
-            {activeTab === 'THUONG_HIEU' && (
-              <button
-                type="button"
-                onClick={() => openCreateMetaModalForTab('THUONG_HIEU')}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-blue-600/25 ring-2 ring-blue-200 hover:scale-[1.02] transition cursor-pointer whitespace-nowrap"
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>+ Thêm Thương hiệu Mới</span>
-              </button>
-            )}
-
-            {activeTab === 'NHOM_HANG_HOA' && (
-              <button
-                type="button"
-                onClick={() => openCreateMetaModalForTab('NHOM_HANG_HOA')}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-amber-500/25 ring-2 ring-amber-200 hover:scale-[1.02] transition cursor-pointer whitespace-nowrap"
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>+ Thêm Nhóm hàng hóa Mới</span>
-              </button>
-            )}
-
-            {activeTab === 'HANG_HOA' && (
-              <button
-                type="button"
-                onClick={openCreateProductModal}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#059669] hover:from-[#0F766E] hover:to-[#047857] text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-teal-600/25 ring-2 ring-teal-200 hover:scale-[1.02] transition cursor-pointer whitespace-nowrap"
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>+ Thêm Hàng hóa Mới</span>
+                <PlusCircle className="w-4 h-4" />
+                <span>Thêm {TABS.find((t) => t.id === activeTab)?.label}</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* ==================== NỘI DUNG TAB 1: DANH MỤC ==================== */}
+        {/* ==================== TAB 1: DANH MỤC ==================== */}
         {activeTab === 'DANH_MUC' && (
-          <div className="p-4">
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <tr>
-                    <th className="p-3.5">Mã Danh mục</th>
-                    <th className="p-3.5">Tên Danh mục</th>
-                    <th className="p-3.5">Mô tả chi tiết</th>
-                    <th className="p-3.5 text-center">Số Hàng hóa thuộc Danh mục</th>
-                    <th className="p-3.5 text-center">Thao tác</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th className="p-3 w-32">Mã danh mục</th>
+                  <th className="p-3">Tên danh mục</th>
+                  <th className="p-3">Mô tả</th>
+                  <th className="p-3 text-right">Số mã hàng</th>
+                  <th className="p-3 text-center w-28">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {categories.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50/80">
+                    <td className="p-3 font-mono font-extrabold text-teal-700">{c.code}</td>
+                    <td className="p-3 font-bold text-slate-900">{c.name}</td>
+                    <td className="p-3 text-slate-600">{c.description}</td>
+                    <td className="p-3 text-right font-extrabold tabular-nums">
+                      {(c.productCount || 0).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="p-3 text-center">
+                      <div className="inline-flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditMetaModal(c)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMeta(c.id, c.name)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {categories.map((cat) => {
-                    const count = products.filter((p) => p.categoryName === cat.name).length;
-                    return (
-                      <tr key={cat.id} className="hover:bg-slate-50/80">
-                        <td className="p-3.5 font-mono font-bold text-teal-700">{cat.code}</td>
-                        <td className="p-3.5 font-extrabold text-slate-900">{cat.name}</td>
-                        <td className="p-3.5 text-slate-600">{cat.description}</td>
-                        <td className="p-3.5 text-center">
-                          <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold text-[11px] whitespace-nowrap">
-                            {count} mặt hàng
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditMetaModal(cat)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 cursor-pointer"
-                              title="Chỉnh sửa"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMeta(cat.id, cat.name)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 cursor-pointer"
-                              title="Xóa"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {/* ==================== NỘI DUNG TAB 2: LOẠI HÀNG HÓA ==================== */}
+        {/* ==================== TAB 2: LOẠI HÀNG HÓA ==================== */}
         {activeTab === 'LOAI_HANG_HOA' && (
-          <div className="p-4">
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <tr>
-                    <th className="p-3.5">Mã Loại hàng</th>
-                    <th className="p-3.5">Tên Loại hàng hóa</th>
-                    <th className="p-3.5">Thuộc Danh mục</th>
-                    <th className="p-3.5">Mô tả</th>
-                    <th className="p-3.5 text-center">Số Hàng hóa</th>
-                    <th className="p-3.5 text-center">Thao tác</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th className="p-3 w-32">Mã loại</th>
+                  <th className="p-3">Tên loại hàng hóa</th>
+                  <th className="p-3">Danh mục gốc</th>
+                  <th className="p-3 text-right">Số mã hàng</th>
+                  <th className="p-3 text-center w-28">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {productTypes.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50/80">
+                    <td className="p-3 font-mono font-extrabold text-indigo-700">{t.code}</td>
+                    <td className="p-3 font-bold text-slate-900">{t.name}</td>
+                    <td className="p-3">
+                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">
+                        {t.categoryName || t.categoryCode || '—'}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right font-extrabold tabular-nums">
+                      {(t.productCount || 0).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="p-3 text-center">
+                      <div className="inline-flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditMetaModal(t)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMeta(t.id, t.name)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {productTypes.map((pt) => {
-                    const count = products.filter((p) => p.typeName === pt.name).length;
-                    return (
-                      <tr key={pt.id} className="hover:bg-slate-50/80">
-                        <td className="p-3.5 font-mono font-bold text-indigo-700">{pt.code}</td>
-                        <td className="p-3.5 font-extrabold text-slate-900">{pt.name}</td>
-                        <td className="p-3.5 font-semibold text-teal-800">{pt.categoryName}</td>
-                        <td className="p-3.5 text-slate-600">{pt.description}</td>
-                        <td className="p-3.5 text-center">
-                          <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-[11px] whitespace-nowrap">
-                            {count} mặt hàng
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditMetaModal(pt)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 cursor-pointer"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMeta(pt.id, pt.name)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {/* ==================== NỘI DUNG TAB 3: THƯƠNG HIỆU ==================== */}
+        {/* ==================== TAB 3: THƯƠNG HIỆU ==================== */}
         {activeTab === 'THUONG_HIEU' && (
-          <div className="p-4">
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <tr>
-                    <th className="p-3.5">Mã Thương hiệu</th>
-                    <th className="p-3.5">Tên Thương hiệu</th>
-                    <th className="p-3.5">Xuất xứ</th>
-                    <th className="p-3.5">Mô tả năng lực</th>
-                    <th className="p-3.5 text-center">Số Hàng hóa</th>
-                    <th className="p-3.5 text-center">Thao tác</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th className="p-3 w-36">Mã thương hiệu</th>
+                  <th className="p-3">Tên thương hiệu</th>
+                  <th className="p-3">Xuất xứ</th>
+                  <th className="p-3">Mô tả</th>
+                  <th className="p-3 text-right">Số mã hàng</th>
+                  <th className="p-3 text-center w-28">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {brands.map((b) => (
+                  <tr key={b.id} className="hover:bg-slate-50/80">
+                    <td className="p-3 font-mono font-extrabold text-blue-700">{b.code}</td>
+                    <td className="p-3 font-bold text-slate-900">{b.name}</td>
+                    <td className="p-3 text-slate-700 font-semibold">{b.origin}</td>
+                    <td className="p-3 text-slate-600">{b.description}</td>
+                    <td className="p-3 text-right font-extrabold tabular-nums">
+                      {(b.productCount || 0).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="p-3 text-center">
+                      <div className="inline-flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditMetaModal(b)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMeta(b.id, b.name)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {brands.map((b) => {
-                    const count = products.filter((p) => p.brandName === b.name).length;
-                    return (
-                      <tr key={b.id} className="hover:bg-slate-50/80">
-                        <td className="p-3.5 font-mono font-bold text-blue-700">{b.code}</td>
-                        <td className="p-3.5 font-extrabold text-slate-900">{b.name}</td>
-                        <td className="p-3.5 font-semibold text-slate-700">{b.origin}</td>
-                        <td className="p-3.5 text-slate-600">{b.description}</td>
-                        <td className="p-3.5 text-center">
-                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[11px] whitespace-nowrap">
-                            {count} mặt hàng
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditMetaModal(b)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 cursor-pointer"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMeta(b.id, b.name)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {/* ==================== NỘI DUNG TAB 4: NHÓM HÀNG HÓA ==================== */}
+        {/* ==================== TAB 4: NHÓM HÀNG HÓA ==================== */}
         {activeTab === 'NHOM_HANG_HOA' && (
-          <div className="p-4">
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <tr>
-                    <th className="p-3.5">Mã Nhóm</th>
-                    <th className="p-3.5">Tên Nhóm hàng hóa</th>
-                    <th className="p-3.5">Thuộc Danh mục</th>
-                    <th className="p-3.5">Đơn vị &amp; Tỷ trọng chuẩn</th>
-                    <th className="p-3.5">Mô tả</th>
-                    <th className="p-3.5 text-center">Số Hàng hóa</th>
-                    <th className="p-3.5 text-center">Thao tác</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th className="p-3 w-32">Mã nhóm</th>
+                  <th className="p-3">Tên nhóm hàng hóa</th>
+                  <th className="p-3">Danh mục gốc</th>
+                  <th className="p-3">ĐVT mặc định</th>
+                  <th className="p-3 text-right">Tỷ trọng</th>
+                  <th className="p-3 text-right">Số mã hàng</th>
+                  <th className="p-3 text-center w-28">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {productGroups.map((g) => (
+                  <tr key={g.id} className="hover:bg-slate-50/80">
+                    <td className="p-3 font-mono font-extrabold text-amber-700">{g.code}</td>
+                    <td className="p-3 font-bold text-slate-900">{g.name}</td>
+                    <td className="p-3">
+                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">
+                        {g.categoryName || g.categoryCode || '—'}
+                      </span>
+                    </td>
+                    <td className="p-3 font-semibold text-slate-700">{g.defaultUom}</td>
+                    <td className="p-3 text-right tabular-nums">{g.defaultDensity} g/cm³</td>
+                    <td className="p-3 text-right font-extrabold tabular-nums">
+                      {(g.productCount || 0).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="p-3 text-center">
+                      <div className="inline-flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditMetaModal(g)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMeta(g.id, g.name)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {productGroups.map((grp) => {
-                    const count = products.filter((p) => p.groupName === grp.name).length;
-                    return (
-                      <tr key={grp.id} className="hover:bg-slate-50/80">
-                        <td className="p-3.5 font-mono font-bold text-teal-700">{grp.code}</td>
-                        <td className="p-3.5 font-extrabold text-slate-900">{grp.name}</td>
-                        <td className="p-3.5 font-semibold text-slate-700">{grp.categoryName}</td>
-                        <td className="p-3.5 whitespace-nowrap">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold">
-                            ĐVT: {grp.defaultUom} • {grp.defaultDensity} g/cm³
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-slate-600">{grp.description}</td>
-                        <td className="p-3.5 text-center">
-                          <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold text-[11px] whitespace-nowrap">
-                            {count} mặt hàng
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditMetaModal(grp)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 cursor-pointer"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMeta(grp.id, grp.name)}
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {/* ==================== NỘI DUNG TAB 5: HÀNG HÓA (6 CỘT ĐỘC LẬP) ==================== */}
+        {/* ==================== TAB 5: HÀNG HÓA (PHÂN TRANG + KÉO CỘT + LỌC DÒNG TIÊU ĐỀ POSTGRESQL) ==================== */}
         {activeTab === 'HANG_HOA' && (
           <div>
-            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <select
-                  value={filterCategory}
-                  onChange={(e) => setFilterCategory(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none"
-                >
-                  <option value="ALL">Tất cả Danh mục ({categories.length})</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      Danh mục: {c.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={filterType}
-                  onChange={(e) => setFilterType(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none"
-                >
-                  <option value="ALL">Tất cả Loại hàng ({productTypes.length})</option>
-                  {productTypes.map((t) => (
-                    <option key={t.id} value={t.name}>
-                      Loại: {t.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={filterBrand}
-                  onChange={(e) => setFilterBrand(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none"
-                >
-                  <option value="ALL">Tất cả Thương hiệu ({brands.length})</option>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.name}>
-                      Thương hiệu: {b.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={filterGroup}
-                  onChange={(e) => setFilterGroup(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none"
-                >
-                  <option value="ALL">Tất cả Nhóm hàng ({productGroups.length})</option>
-                  {productGroups.map((g) => (
-                    <option key={g.id} value={g.name}>
-                      Nhóm: {g.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
+            <div className="px-3 py-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/40">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Tìm mã hàng, tên hàng, quy cách..."
-                    className="h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs text-slate-800 w-60 focus:outline-none focus:border-teal-500"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Tìm nhanh mã hàng, tên, màu sắc..."
+                    className="h-7.5 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:border-teal-500"
                   />
                 </div>
-
-                <div className="flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs">
-                  <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | StockStatus)}
-                    className="outline-none bg-transparent font-semibold text-slate-700"
-                  >
-                    <option value="ALL">Tất cả trạng thái tồn</option>
-                    <option value="SAN_SANG">Sẵn sàng giao</option>
-                    <option value="SAP_HET">Sắp chạm tồn tối thiểu</option>
-                    <option value="HET_HANG">Cần nhập bổ sung</option>
-                  </select>
-                </div>
+                <span className="text-[11px] text-slate-500 font-medium hidden md:inline">
+                  Kéo viền cột để chỉnh độ rộng • Nhấn đúp viền để đặt lại • Lọc trực tiếp ở dòng tiêu đề
+                </span>
               </div>
+
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  onClick={resetAllProductFilters}
+                  className="h-7.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Xóa tất cả bộ lọc</span>
+                </button>
+              )}
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+              <table data-server-filter="true" className="w-full table-fixed text-left text-[11px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold text-[10.5px]">
                   <tr>
-                    <th className="p-3 whitespace-nowrap">Mã hàng hóa</th>
-                    <th className="p-3">Tên hàng hóa</th>
-                    <th className="p-3 whitespace-nowrap">Danh mục</th>
-                    <th className="p-3 whitespace-nowrap">Loại hàng hóa</th>
-                    <th className="p-3 whitespace-nowrap">Thương hiệu</th>
-                    <th className="p-3 whitespace-nowrap">Nhóm hàng hóa</th>
-                    <th className="p-3 whitespace-nowrap">Quy cách &amp; Quy đổi 2 Đơn vị</th>
-                    <th className="p-3 text-right whitespace-nowrap">Tồn kho Thực tế</th>
-                    <th className="p-3 text-right whitespace-nowrap">Giá vốn / Giá bán</th>
-                    <th className="p-3 text-center whitespace-nowrap">Trạng thái</th>
-                    <th className="p-3 text-center whitespace-nowrap">Thao tác</th>
+                    <th className="px-1.5 py-2 w-[44px] text-center">Ảnh</th>
+                    <th
+                      onClick={() => toggleSort('sku')}
+                      title="Nhấn để sắp xếp theo Mã hàng"
+                      className="px-1.5 py-2 w-[88px] cursor-pointer hover:text-teal-700 select-none"
+                    >
+                      Mã hàng{sortArrow('sku')}
+                    </th>
+                    <th
+                      onClick={() => toggleSort('name')}
+                      title="Nhấn để sắp xếp theo Tên hàng hóa"
+                      className="px-1.5 py-2 cursor-pointer hover:text-teal-700 select-none"
+                    >
+                      Tên hàng hóa{sortArrow('name')}
+                    </th>
+                    <th className="px-1.5 py-2 w-[78px] text-center">Danh mục</th>
+                    <th className="px-1.5 py-2 w-[110px]">Loại hàng</th>
+                    <th className="px-1.5 py-2 w-[88px] text-center">Thương hiệu</th>
+                    <th className="px-1.5 py-2 w-[94px]">Nhóm hàng</th>
+                    <th className="px-1.5 py-2 w-[46px] text-center">Màu</th>
+                    <th
+                      onClick={() => toggleSort('stock')}
+                      title="Nhấn để sắp xếp theo Tồn kho"
+                      className="px-1.5 py-2 w-[80px] text-right cursor-pointer hover:text-teal-700 select-none"
+                    >
+                      Tồn kho{sortArrow('stock')}
+                    </th>
+                    <th
+                      onClick={() => toggleSort('price')}
+                      title="Nhấn để sắp xếp theo Giá bán"
+                      className="px-1.5 py-2 w-[96px] text-right cursor-pointer hover:text-teal-700 select-none"
+                    >
+                      Giá bán{sortArrow('price')}
+                    </th>
+                    <th className="px-1.5 py-2 w-[82px] text-center">Trạng thái</th>
+                    <th className="px-1.5 py-2 w-[74px] text-center">Thao tác</th>
+                  </tr>
+                  {/* Dòng lọc trực tiếp dưới tiêu đề (truy vấn thẳng PostgreSQL 4.798 mã) */}
+                  <tr className="bg-white border-t border-slate-200/80 font-normal">
+                    <th className="px-1 py-1 text-center text-[9.5px] text-slate-300 font-semibold">
+                      <Filter className="w-3 h-3 mx-auto text-teal-600/70" />
+                    </th>
+                    <th className="px-1 py-1">
+                      <input
+                        value={filterSkuInput}
+                        onChange={(e) => setFilterSkuInput(e.target.value)}
+                        placeholder="Lọc mã..."
+                        className="w-full h-6 px-1.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] font-mono outline-none"
+                      />
+                    </th>
+                    <th className="px-1 py-1">
+                      <input
+                        value={filterNameInput}
+                        onChange={(e) => setFilterNameInput(e.target.value)}
+                        placeholder="Lọc tên hàng..."
+                        className="w-full h-6 px-1.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] outline-none"
+                      />
+                    </th>
+                    <th className="px-1 py-1">
+                      <select
+                        value={filterCategory}
+                        onChange={(e) => {
+                          setFilterCategory(e.target.value);
+                          setPage(1);
+                        }}
+                        className="w-full h-6 px-0.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[9.5px] outline-none"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.code}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="px-1 py-1">
+                      <select
+                        value={filterType}
+                        onChange={(e) => {
+                          setFilterType(e.target.value);
+                          setPage(1);
+                        }}
+                        className="w-full h-6 px-0.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] outline-none"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        {productTypes.map((t) => (
+                          <option key={t.id} value={t.code}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="px-1 py-1">
+                      <select
+                        value={filterBrand}
+                        onChange={(e) => {
+                          setFilterBrand(e.target.value);
+                          setPage(1);
+                        }}
+                        className="w-full h-6 px-0.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] outline-none"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        {brands.map((b) => (
+                          <option key={b.id} value={b.code}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="px-1 py-1">
+                      <select
+                        value={filterGroup}
+                        onChange={(e) => {
+                          setFilterGroup(e.target.value);
+                          setPage(1);
+                        }}
+                        className="w-full h-6 px-0.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] outline-none"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        {productGroups.map((g) => (
+                          <option key={g.id} value={g.code}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="px-1 py-1 text-center text-[9.5px] text-slate-300">—</th>
+                    <th className="px-1 py-1">
+                      <input
+                        type="number"
+                        value={filterMinStockInput}
+                        onChange={(e) => setFilterMinStockInput(e.target.value)}
+                        placeholder="≥ SL"
+                        className="w-full h-6 px-1 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] text-right outline-none"
+                      />
+                    </th>
+                    <th className="px-1 py-1">
+                      <input
+                        type="number"
+                        value={filterMinPriceInput}
+                        onChange={(e) => setFilterMinPriceInput(e.target.value)}
+                        placeholder="≥ giá"
+                        className="w-full h-6 px-1 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[10px] text-right outline-none"
+                      />
+                    </th>
+                    <th className="px-1 py-1">
+                      <select
+                        value={statusFilter}
+                        onChange={(e) => {
+                          setStatusFilter(e.target.value as 'ALL' | StockStatus);
+                          setPage(1);
+                        }}
+                        className="w-full h-6 px-0.5 rounded border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-teal-500 text-[9.5px] outline-none"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="SAN_SANG">Sẵn sàng</option>
+                        <option value="SAP_HET">Sắp hết</option>
+                        <option value="HET_HANG">Hết hàng</option>
+                      </select>
+                    </th>
+                    <th className="px-1 py-1 text-center">
+                      {hasAnyFilter ? (
+                        <button
+                          type="button"
+                          onClick={resetAllProductFilters}
+                          title="Xóa lọc"
+                          className="h-6 px-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[9.5px] font-bold cursor-pointer"
+                        >
+                          Xóa
+                        </button>
+                      ) : (
+                        <span className="text-[9.5px] text-slate-300">—</span>
+                      )}
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredProducts.map((item) => {
-                    const marginPct =
-                      item.sellPrice > 0
-                        ? Math.round(((item.sellPrice - item.costPrice) / item.sellPrice) * 100)
-                        : 0;
-                    const totalKg = Number((item.stockQty * item.weightPerUnitKg).toFixed(1));
-                    const isSelected = selectedItem?.id === item.id;
+                <tbody
+                  className={`divide-y divide-slate-100 transition-opacity duration-150 ${
+                    loadingProducts && products.length > 0 ? 'opacity-55 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  {loadingProducts && products.length === 0 && (
+                    <tr>
+                      <td colSpan={12} className="p-8 text-center text-slate-500 font-semibold text-xs">
+                        <Loader2 className="w-5 h-5 animate-spin inline mr-2 text-teal-600" />
+                        Đang tải dữ liệu từ PostgreSQL...
+                      </td>
+                    </tr>
+                  )}
+                  {!loadingProducts && products.length === 0 && (
+                    <tr>
+                      <td colSpan={12} className="p-8 text-center text-slate-400 font-semibold text-xs">
+                        Không tìm thấy hàng hóa phù hợp bộ lọc.
+                      </td>
+                    </tr>
+                  )}
+                  {products.map((item) => {
+                      const variantCount = item.variantCount ?? item.colorVariants?.length ?? 1;
 
-                    return (
-                      <tr
-                        key={item.id}
-                        onClick={() => setSelectedItem(item)}
-                        className={`transition cursor-pointer ${
-                          isSelected ? 'bg-teal-50/70' : 'hover:bg-slate-50/80'
-                        }`}
-                      >
-                        <td className="p-3 whitespace-nowrap">
-                          <div className="font-mono font-extrabold text-teal-700 text-xs">
-                            {item.code}
-                          </div>
-                          {item.createdFromReceiptCode && (
-                            <div className="mt-1">
-                              <span className="px-2 py-0.2 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold whitespace-nowrap">
-                                Tạo mới từ {item.createdFromReceiptCode}
-                              </span>
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => router.push(`/products/new?edit=${encodeURIComponent(item.id)}`)}
+                          className="transition cursor-pointer hover:bg-teal-50/40"
+                        >
+                          <td className="px-1 py-1.5 text-center">
+                            {item.thumbnailUrl ? (
+                              <img
+                                src={item.thumbnailUrl}
+                                alt={item.code}
+                                loading="lazy"
+                                className="w-8 h-8 object-contain rounded-md border border-slate-200 bg-white mx-auto"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-md border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center mx-auto text-slate-300">
+                                <Package className="w-3.5 h-3.5" />
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="px-1.5 py-1.5">
+                            <div
+                              title={item.code}
+                              className="font-mono font-extrabold text-teal-700 text-[11px] truncate"
+                            >
+                              {item.code}
                             </div>
-                          )}
-                        </td>
+                          </td>
 
-                        <td className="p-3 min-w-[220px]">
-                          <div className="font-bold text-slate-900">{item.name}</div>
-                          <div className="text-[10.5px] text-slate-400 mt-0.5">
-                            {item.warehouseLocation}
-                          </div>
-                        </td>
+                          <td className="px-1.5 py-1.5">
+                            <div
+                              title={item.name}
+                              className="font-bold text-slate-900 text-[11px] leading-snug line-clamp-1"
+                            >
+                              {item.name}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {item.primaryUom} • VAT {item.vatPercent ?? 8}%
+                            </div>
+                          </td>
 
-                        <td className="p-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold text-[11px] whitespace-nowrap">
-                            {item.categoryName}
-                          </span>
-                        </td>
-
-                        <td className="p-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-[11px] whitespace-nowrap">
-                            {item.typeName}
-                          </span>
-                        </td>
-
-                        <td className="p-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[11px] whitespace-nowrap">
-                            {item.brandName}
-                          </span>
-                        </td>
-
-                        <td className="p-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] whitespace-nowrap">
-                            {item.groupName}
-                          </span>
-                        </td>
-
-                        <td className="p-3 whitespace-nowrap">
-                          <div className="font-bold text-slate-800 mb-1">{item.specText}</div>
-                          <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 font-bold text-[11px] inline-flex items-center gap-1">
-                            <Scale className="w-3 h-3 text-teal-600" />
-                            <span>
-                              1 {item.primaryUom} = {item.weightPerUnitKg.toLocaleString('vi-VN')}{' '}
-                              {item.secondaryUom}
+                          <td className="px-1 py-1.5">
+                            <span
+                              title={item.categoryName}
+                              className="!block w-full truncate px-1.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold text-[10px] text-center"
+                            >
+                              {item.categoryName}
                             </span>
-                          </span>
-                        </td>
+                          </td>
 
-                        <td className="p-3 text-right tabular-nums whitespace-nowrap">
-                          <div className="font-extrabold text-slate-900 text-xs">
-                            {item.stockQty.toLocaleString('vi-VN')} {item.primaryUom}
-                          </div>
-                          <div className="text-[11px] font-bold text-emerald-700">
-                            ≈ {totalKg.toLocaleString('vi-VN')} {item.secondaryUom}
-                          </div>
-                        </td>
-
-                        <td className="p-3 text-right tabular-nums whitespace-nowrap">
-                          <div className="font-extrabold text-slate-900">
-                            Giá bán: {item.sellPrice.toLocaleString('vi-VN')} ₫
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Giá vốn: {item.costPrice.toLocaleString('vi-VN')} ₫{' '}
-                            <span className="text-emerald-700 font-bold">(Lãi {marginPct}%)</span>
-                          </div>
-                        </td>
-
-                        <td className="p-3 text-center whitespace-nowrap">
-                          {getStatusBadge(item.status)}
-                        </td>
-
-                        <td className="p-3 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedItem(item);
-                              }}
-                              title="Xem chi tiết 49 mục"
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-700 transition cursor-pointer"
+                          <td className="px-1 py-1.5">
+                            <span
+                              title={item.typeName}
+                              className="!block w-full truncate px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-[10px] text-left"
                             >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditProductModal(item);
-                              }}
-                              title="Chỉnh sửa 49 thông số"
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 transition cursor-pointer"
+                              {item.typeName}
+                            </span>
+                          </td>
+
+                          <td className="px-1 py-1.5">
+                            <span
+                              title={item.brandName}
+                              className="!block w-full truncate px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px] text-center"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteProduct(item);
-                              }}
-                              title="Xóa hàng hóa"
-                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 transition cursor-pointer"
+                              {item.brandName}
+                            </span>
+                          </td>
+
+                          <td className="px-1 py-1.5">
+                            <span
+                              title={item.groupName}
+                              className="!block w-full truncate px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] text-left"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                              {item.groupName}
+                            </span>
+                          </td>
+
+                          <td className="px-1 py-1.5 text-center">
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold whitespace-nowrap">
+                              <Palette className="w-2.5 h-2.5 shrink-0" />
+                              {variantCount}
+                            </span>
+                          </td>
+
+                          <td className="px-1.5 py-1.5 text-right tabular-nums">
+                            <div
+                              title={`${item.stockQty.toLocaleString('vi-VN')} ${item.primaryUom}`}
+                              className="font-extrabold text-slate-900 text-[11px] truncate"
+                            >
+                              {item.stockQty.toLocaleString('vi-VN')}
+                            </div>
+                            <div className="text-[9.5px] text-slate-400 truncate">
+                              {item.primaryUom}
+                            </div>
+                          </td>
+
+                          <td className="px-1.5 py-1.5 text-right tabular-nums">
+                            <div
+                              title={`Giá bán: ${formatPriceRange(item)}`}
+                              className="font-extrabold text-slate-900 text-[10.5px] truncate"
+                            >
+                              {formatPriceRange(item)}
+                            </div>
+                            <div
+                              title={`Giá nhập: ${item.costPrice.toLocaleString('vi-VN')} ₫`}
+                              className="text-[9.5px] text-slate-500 truncate"
+                            >
+                              {item.costPrice.toLocaleString('vi-VN')} ₫
+                            </div>
+                          </td>
+
+                          <td className="px-1 py-1.5 text-center">
+                            {getStatusBadge(item.status)}
+                          </td>
+
+                          <td className="px-1 py-1.5 text-center">
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  router.push(`/products/new?edit=${encodeURIComponent(item.id)}`);
+                                }}
+                                title="Xem chi tiết & biến thể màu sắc"
+                                className="p-1 rounded-md bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-700 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  router.push(`/products/new?edit=${encodeURIComponent(item.id)}`);
+                                }}
+                                title="Chỉnh sửa"
+                                className="p-1 rounded-md bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteProduct(item);
+                                }}
+                                title="Xóa"
+                                className="p-1 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
+            </div>
+
+            {/* THANH PHÂN TRANG RÕ RÀNG */}
+            <div className="px-3.5 py-2.5 border-t border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="text-slate-600 font-semibold tabular-nums inline-flex items-center gap-1.5">
+                  {loadingProducts && products.length > 0 && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600 shrink-0" />
+                  )}
+                  <span>
+                    Hiển thị{' '}
+                    <strong>
+                      {startIdx.toLocaleString('vi-VN')}–{endIdx.toLocaleString('vi-VN')}
+                    </strong>{' '}
+                    / <strong>{totalProducts.toLocaleString('vi-VN')}</strong> mã hàng hóa • Trang{' '}
+                    <strong className="text-teal-700">{page}</strong> / <strong>{totalPages}</strong>
+                  </span>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-slate-600 font-semibold">
+                  <span>Mỗi trang:</span>
+                  <select
+                    value={pageLimit}
+                    onChange={(e) => {
+                      setPageLimit(Number(e.target.value));
+                      setPage(1);
+                    }}
+                    className="h-7 px-2 rounded-lg border border-slate-200 bg-white font-bold text-slate-800 outline-none focus:border-teal-500 cursor-pointer"
+                  >
+                    {PAGE_SIZE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt} dòng
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  title="Trang đầu"
+                  disabled={page <= 1}
+                  onClick={() => setPage(1)}
+                  className="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronsLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Trang trước"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Trước</span>
+                </button>
+
+                {buildPageNumbers(page, totalPages).map((item, idx) =>
+                  item === 'ellipsis' ? (
+                    <span key={`el-${idx}`} className="px-1.5 text-slate-400 font-bold select-none">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      className={`h-7 min-w-7 px-2 rounded-lg font-bold tabular-nums transition cursor-pointer ${
+                        item === page
+                          ? 'bg-[#0D9488] text-white shadow-2xs border border-[#0D9488]'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-teal-50 hover:border-teal-300'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  title="Trang sau"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <span className="hidden sm:inline">Sau</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Trang cuối"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(totalPages)}
+                  className="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronsRight className="w-3.5 h-3.5" />
+                </button>
+
+                <form onSubmit={handleJumpPage} className="inline-flex items-center gap-1 ml-1">
+                  <span className="text-slate-500 font-semibold">Tới:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={totalPages}
+                    value={jumpPageInput}
+                    onChange={(e) => setJumpPageInput(e.target.value)}
+                    placeholder="Số"
+                    className="h-7 w-14 px-2 rounded-lg border border-slate-200 bg-white text-center font-bold text-slate-800 outline-none focus:border-teal-500 tabular-nums"
+                  />
+                  <button
+                    type="submit"
+                    className="h-7 px-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer"
+                  >
+                    Đi
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* 4. KHUNG CHI TIẾT HÀNG HÓA ĐANG CHỌN (HIỂN THỊ ĐẦY ĐỦ 7 NHÓM • 49 MỤC) */}
-      {activeTab === 'HANG_HOA' && selectedItem && (
-        <div className="sago-white-surface rounded-2xl p-5 border border-teal-200 shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#0D9488] text-white flex items-center justify-center font-bold">
-                <QrCode className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-extrabold text-teal-700 text-sm">
-                    {selectedItem.code}
-                  </span>
-                  <span className="text-sm font-extrabold text-slate-900">
-                    — {selectedItem.name}
-                  </span>
-                  {getStatusBadge(selectedItem.status)}
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Hồ sơ kỹ thuật 7 nhóm (49 trường thông tin): Danh mục{' '}
-                  <strong>{selectedItem.categoryName}</strong> • Loại{' '}
-                  <strong>{selectedItem.typeName}</strong> • Thương hiệu{' '}
-                  <strong>{selectedItem.brandName}</strong> • Nhóm{' '}
-                  <strong>{selectedItem.groupName}</strong>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => openEditProductModal(selectedItem)}
-              className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Chỉnh sửa đầy đủ 49 mục</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-              <div className="font-extrabold text-teal-800">
-                1. Thông tin cơ bản &amp; 2. Tài liệu
-              </div>
-              <div>
-                Nhà sản xuất: <strong>{selectedItem.manufacturer || selectedItem.brandName}</strong>
-              </div>
-              <div>
-                Trạng thái KD: <strong>{selectedItem.productActiveStatus || 'Đang kinh doanh'}</strong>
-              </div>
-              <div className="text-slate-500">
-                Bản vẽ / CAD: <strong>{selectedItem.technicalDrawingFile || 'Đã đính kèm'}</strong> •{' '}
-                <strong>{selectedItem.cadPdfFile || 'CAD/PDF'}</strong>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-teal-50/50 border border-teal-200 space-y-1">
-              <div className="font-extrabold text-teal-900">3. Thông số kỹ thuật</div>
-              <div>
-                Chất liệu: <strong>{selectedItem.material || 'Thép tiêu chuẩn'}</strong>
-              </div>
-              <div>
-                Dài × Rộng × Cao × Dày:{' '}
-                <strong>
-                  {selectedItem.lengthMm} × {selectedItem.widthMm} ×{' '}
-                  {selectedItem.heightMm || selectedItem.thicknessMm} × {selectedItem.thicknessMm} mm
-                </strong>
-              </div>
-              <div>
-                Trọng lượng: <strong>{selectedItem.weightPerUnitKg} Kg</strong> • Màu:{' '}
-                <strong>{selectedItem.color || 'Tiêu chuẩn'}</strong>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-blue-50/50 border border-blue-200 space-y-1">
-              <div className="font-extrabold text-blue-900">4. Giá &amp; 5. Quản lý kho</div>
-              <div>
-                Giá nhập: <strong>{selectedItem.costPrice.toLocaleString('vi-VN')} ₫</strong> • Giá
-                bán: <strong>{selectedItem.sellPrice.toLocaleString('vi-VN')} ₫</strong>
-              </div>
-              <div>
-                Giá sỉ:{' '}
-                <strong>
-                  {(selectedItem.wholesalePrice || selectedItem.sellPrice).toLocaleString('vi-VN')} ₫
-                </strong>{' '}
-                • VAT: <strong>{selectedItem.vatPercent ?? 10}%</strong> • Phí GC:{' '}
-                <strong>{(selectedItem.processingCost ?? 0).toLocaleString('vi-VN')} ₫</strong>
-              </div>
-              <div>
-                Tồn: <strong>{selectedItem.stockQty}</strong> (Min: {selectedItem.minStockQty} • Max:{' '}
-                {selectedItem.maxStockQty || selectedItem.minStockQty * 10} • Cảnh báo:{' '}
-                {selectedItem.warningStockQty || selectedItem.minStockQty})
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-1">
-              <div className="font-extrabold text-indigo-900">
-                6. Nhà cung cấp &amp; 7. Sản xuất
-              </div>
-              <div>
-                NCC: <strong>{selectedItem.supplierOrWorkshop}</strong> (Mã NCC:{' '}
-                <strong>{selectedItem.supplierItemCode || selectedItem.code}</strong> • Giao:{' '}
-                <strong>{selectedItem.leadTimeDays ?? 3} ngày</strong>)
-              </div>
-              <div>
-                Công đoạn: <strong>{selectedItem.machiningStages || 'Cắt Laser, Chấn'}</strong>
-              </div>
-              <div>
-                Tỷ lệ hao hụt: <strong>{selectedItem.scrapRatePercent ?? 3.5}%</strong> • SP liên
-                quan: <strong>{selectedItem.relatedProducts || 'Có'}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 6. MODAL THÊM / SỬA CHO 4 TAB: DANH MỤC - LOẠI HÀNG HÓA - THƯƠNG HIỆU - NHÓM HÀNG HÓA */}
+      {/* 5. MODAL THÊM / SỬA CHO 4 TAB PHÂN LOẠI */}
       {isMetaModalOpen &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-extrabold text-slate-900">
-                {editingMetaId ? 'Chỉnh sửa' : 'Thêm mới'}{' '}
-                {TABS.find((t) => t.id === metaModalTarget)?.label}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsMetaModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMeta} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Mã định danh *</label>
-                  <input
-                    required
-                    value={metaCode}
-                    onChange={(e) => setMetaCode(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Tên {TABS.find((t) => t.id === metaModalTarget)?.label} *
-                  </label>
-                  <input
-                    required
-                    value={metaName}
-                    onChange={(e) => setMetaName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
-                  />
-                </div>
-              </div>
-
-              {(metaModalTarget === 'LOAI_HANG_HOA' || metaModalTarget === 'NHOM_HANG_HOA') && (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Thuộc Danh mục gốc</label>
-                  <select
-                    value={metaParentCategory}
-                    onChange={(e) => setMetaParentCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {metaModalTarget === 'THUONG_HIEU' && (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Quốc gia / Xuất xứ</label>
-                  <input
-                    value={metaOriginOrUom}
-                    onChange={(e) => setMetaOriginOrUom(e.target.value)}
-                    placeholder="VD: Việt Nam, Nhật Bản, Hàn Quốc..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
-                  />
-                </div>
-              )}
-
-              {metaModalTarget === 'NHOM_HANG_HOA' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Đơn vị mặc định</label>
-                    <input
-                      value={metaOriginOrUom}
-                      onChange={(e) => setMetaOriginOrUom(e.target.value)}
-                      placeholder="VD: Tấm, Cây, Chiếc..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Tỷ trọng chuẩn (g/cm³)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={metaDensity}
-                      onChange={(e) => setMetaDensity(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Mô tả chi tiết</label>
-                <textarea
-                  rows={3}
-                  value={metaDesc}
-                  onChange={(e) => setMetaDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {editingMetaId ? 'Chỉnh sửa' : 'Thêm mới'}{' '}
+                  {TABS.find((t) => t.id === metaModalTarget)?.label}
+                </h3>
                 <button
                   type="button"
                   onClick={() => setIsMetaModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
                 >
-                  Đóng
+                  <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              <form onSubmit={handleSaveMeta} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Mã định danh *</label>
+                    <input
+                      required
+                      value={metaCode}
+                      onChange={(e) => setMetaCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Tên {TABS.find((t) => t.id === metaModalTarget)?.label} *
+                    </label>
+                    <input
+                      required
+                      value={metaName}
+                      onChange={(e) => setMetaName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                    />
+                  </div>
+                </div>
+
+                {(metaModalTarget === 'LOAI_HANG_HOA' || metaModalTarget === 'NHOM_HANG_HOA') && (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Thuộc Danh mục gốc</label>
+                    <select
+                      value={metaParentCategoryCode}
+                      onChange={(e) => setMetaParentCategoryCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.code}>
+                          {c.code} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {metaModalTarget === 'THUONG_HIEU' && (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Quốc gia / Xuất xứ</label>
+                    <input
+                      value={metaOriginOrUom}
+                      onChange={(e) => setMetaOriginOrUom(e.target.value)}
+                      placeholder="VD: Việt Nam, Nhật Bản, Châu Âu..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                    />
+                  </div>
+                )}
+
+                {metaModalTarget === 'NHOM_HANG_HOA' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Đơn vị mặc định</label>
+                      <input
+                        value={metaOriginOrUom}
+                        onChange={(e) => setMetaOriginOrUom(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Tỷ trọng chuẩn (g/cm³)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={metaDensity}
+                        onChange={(e) => setMetaDensity(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Mô tả chi tiết</label>
+                  <textarea
+                    rows={3}
+                    value={metaDesc}
+                    onChange={(e) => setMetaDesc(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsMetaModalOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
                   <button
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold cursor-pointer"

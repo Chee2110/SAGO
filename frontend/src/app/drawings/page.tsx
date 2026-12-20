@@ -1,9 +1,10 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { exportToCsv } from '@/lib/exportUtils';
+import { catalogApi } from '@/lib/productStore';
 import WordDocumentRenderer from '@/components/WordDocumentRenderer';
 import {
   Sparkles,
@@ -74,6 +75,19 @@ interface AnalysisResult {
   answer: string;
   titleBlock: TitleBlockData;
   extractedItems: ExtractedItem[];
+  pageImages?: string[];
+  visualMatches?: Array<{
+    code: string;
+    brand: string;
+    name: string;
+    weight_kg_m?: number;
+    image_url?: string;
+    similarity: number;
+  }>;
+  structured?: Record<string, unknown> | null;
+  vlmRawText?: string;
+  processingSeconds?: number;
+  analysisMode?: string;
 }
 
 const initialBeamResult: AnalysisResult = {
@@ -697,8 +711,49 @@ export default function AIDrawingsAndPDFPage() {
       setAnalysisProgress(100);
 
       if (response.ok) {
-        const data: AnalysisResult = await response.json();
-        setResult(data);
+        const rawData: AnalysisResult = await response.json();
+        // Đối chiếu nhanh từng mã bóc tách với Danh mục Hàng hóa SAGO (/products)
+        let storeProducts: Awaited<ReturnType<typeof catalogApi.listProducts>>['data'] = [];
+        try {
+          const catalogRes = await catalogApi.listProducts({ limit: 100, page: 1 });
+          storeProducts = catalogRes.data || [];
+        } catch {
+          storeProducts = [];
+        }
+        const enrichedItems = (rawData.extractedItems || []).map((it) => {
+          const sku = (it.skuMatch || '').toLowerCase();
+          const matched = sku
+            ? storeProducts.find(
+                (p) =>
+                  p.code.toLowerCase() === sku ||
+                  p.code.toLowerCase().includes(sku) ||
+                  p.aiAliases.some((a) => a.toLowerCase().includes(sku)),
+              )
+            : undefined;
+          return {
+            ...it,
+            sourceType: matched ? ('IN_WAREHOUSE' as const) : (it.sourceType || ('MARKET_STANDARD' as const)),
+            sourceTypeName: matched
+              ? `Đã có trong kho SAGO (Tồn: ${matched.stockQty} ${matched.primaryUom})`
+              : it.sourceTypeName || 'Mã thị trường / Catalogue BOSOL',
+          };
+        });
+        const enrichedResult: AnalysisResult = {
+          ...rawData,
+          extractedItems: enrichedItems,
+        };
+        setResult(enrichedResult);
+        if (enrichedResult.pageImages && enrichedResult.pageImages.length > 0) {
+          try {
+            localStorage.setItem(
+              'sago_bosol_latest_drawing',
+              JSON.stringify({
+                ...enrichedResult,
+                reportMarkdown: enrichedResult.answer,
+              }),
+            );
+          } catch {}
+        }
       } else {
         throw new Error('Analysis API returned non-OK status');
       }
@@ -1349,6 +1404,43 @@ AI đã phân tích toàn bộ văn bản PDF từ đối tác **Công ty TNHH C
                 </span>
               </div>
             </div>
+
+            {/* Ảnh Bản vẽ CAD thật đã xoay chuẩn & Kết quả Visual Matcher từ BOSOL AI (nếu có) */}
+            {result?.pageImages && result.pageImages.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-indigo-50/40 border border-indigo-200/80 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>
+                      Bản vẽ đã chuẩn hóa góc xoay bởi BOSOL Vision AI ({result.pageImages.length}{' '}
+                      trang{result.processingSeconds ? ` • ${result.processingSeconds}s` : ''})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/drawings/review')}
+                    className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Mở Soi Bản vẽ &amp; Đối soát BOM Đôi →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {result.pageImages.slice(0, 2).map((imgUrl, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center max-h-[340px] overflow-hidden"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imgUrl}
+                        alt={`Bản vẽ trang ${idx + 1}`}
+                        className="max-h-[320px] w-auto object-contain rounded"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Word Document Presentation Box */}
             {result?.answer ? (

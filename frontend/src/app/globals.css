@@ -173,7 +173,8 @@ body {
   color: #475569 !important;
   border-bottom: 1px solid #E2E8F0 !important;
   white-space: nowrap;
-  vertical-align: middle;
+  text-align: center !important;
+  vertical-align: middle !important;
 }
 
 .sago-classic-theme main table tbody tr {

@@ -508,7 +508,7 @@ export default function WordDocumentRenderer({
                     className="my-5 overflow-hidden rounded-xl border border-slate-300 shadow-xs bg-white"
                   >
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
+                      <table data-no-enhance="true" className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="bg-slate-100/90 text-slate-800 font-bold border-b-2 border-slate-300">
                             {block.headers.map((h, hIdx) => {

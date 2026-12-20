@@ -65,26 +65,183 @@ model Customer {
 }
 
 model MasterItem {
-  id              String          @id @default(uuid())
-  sku             String          @unique
-  name            String
-  category        ItemCategory    @default(STEEL_PLATE)
-  primaryUom      String
-  secondaryUom    String          @default("kg")
-  conversionRatio Decimal         @default(1.0) @db.Decimal(10, 4)
-  standardLength  Decimal?        @db.Decimal(10, 2)
-  standardWidth   Decimal?        @db.Decimal(10, 2)
-  thickness       Decimal?        @db.Decimal(10, 2)
-  density         Decimal?        @default(7.85) @db.Decimal(6, 3)
-  unitPrice       Decimal         @default(0) @db.Decimal(15, 2)
-  minStockAlert   Decimal         @default(0) @db.Decimal(12, 3)
-  maxStockLevel   Decimal         @default(1000) @db.Decimal(12, 3)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  inventoryItems  InventoryItem[]
-  orderItems      OrderItem[]
+  id                  String           @id @default(uuid())
+  sku                 String           @unique
+  name                String
+  category            ItemCategory     @default(FINISHED_GOOD)
+  categoryCode        String?
+  groupCode           String?
+  typeCode            String?
+  brandCode           String?
+  manufacturer        String?
+  description         String?
+  productActiveStatus String           @default("Đang kinh doanh")
+  thumbnailUrl        String?
+  material            String?
+  color               String?
+  specText            String?
+  primaryUom          String
+  secondaryUom        String           @default("kg")
+  conversionRatio     Decimal          @default(1.0) @db.Decimal(10, 4)
+  standardLength      Decimal?         @db.Decimal(10, 2)
+  standardWidth       Decimal?         @db.Decimal(10, 2)
+  standardHeight      Decimal?         @db.Decimal(10, 2)
+  thickness           Decimal?         @db.Decimal(10, 2)
+  density             Decimal?         @default(7.85) @db.Decimal(6, 3)
+  costPrice           Decimal          @default(0) @db.Decimal(15, 2)
+  unitPrice           Decimal          @default(0) @db.Decimal(15, 2)
+  wholesalePrice      Decimal          @default(0) @db.Decimal(15, 2)
+  vatPercent          Decimal          @default(8) @db.Decimal(5, 2)
+  processingCost      Decimal          @default(0) @db.Decimal(15, 2)
+  totalStockQty       Decimal          @default(0) @db.Decimal(15, 3)
+  minStockAlert       Decimal          @default(0) @db.Decimal(12, 3)
+  maxStockLevel       Decimal          @default(1000) @db.Decimal(12, 3)
+  warningStockLevel   Decimal          @default(0) @db.Decimal(12, 3)
+  warehouseName       String?
+  storageBin          String?
+  supplierName        String?
+  supplierItemCode    String?
+  supplierImportPrice Decimal          @default(0) @db.Decimal(15, 2)
+  leadTimeDays        Int              @default(3)
+  contractPricesJson  Json?
+  extraSpecsJson      Json?
+  aiAliases           Json?
+  createdFromReceiptId String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  inventoryItems      InventoryItem[]
+  orderItems          OrderItem[]
+  variants            ProductVariant[]
+  productCategory     ProductCategory? @relation(fields: [categoryCode], references: [code], onDelete: SetNull)
+  productGroup        ProductGroup?    @relation(fields: [groupCode], references: [code], onDelete: SetNull)
+  productType         ProductType?     @relation(fields: [typeCode], references: [code], onDelete: SetNull)
+  productBrand        ProductBrand?    @relation(fields: [brandCode], references: [code], onDelete: SetNull)
 
+  @@index([categoryCode])
+  @@index([groupCode])
+  @@index([typeCode])
+  @@index([brandCode])
+  @@index([name])
   @@map("master_items")
+}
+
+model ProductCategory {
+  id          String         @id @default(uuid())
+  code        String         @unique
+  name        String
+  description String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  items       MasterItem[]
+  groups      ProductGroup[]
+  types       ProductType[]
+
+  @@map("product_categories")
+}
+
+model ProductGroup {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  name           String
+  categoryCode   String?
+  defaultUom     String           @default("Cái")
+  defaultDensity Decimal          @default(2.7) @db.Decimal(6, 3)
+  description    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  category       ProductCategory? @relation(fields: [categoryCode], references: [code], onDelete: SetNull)
+  items          MasterItem[]
+
+  @@map("product_groups")
+}
+
+model ProductType {
+  id           String           @id @default(uuid())
+  code         String           @unique
+  name         String
+  categoryCode String?
+  description  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  category     ProductCategory? @relation(fields: [categoryCode], references: [code], onDelete: SetNull)
+  items        MasterItem[]
+
+  @@map("product_types")
+}
+
+model ProductBrand {
+  id          String       @id @default(uuid())
+  code        String       @unique
+  name        String
+  origin      String?      @default("Việt Nam")
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  items       MasterItem[]
+
+  @@map("product_brands")
+}
+
+model ProductVariant {
+  id                 String     @id @default(uuid())
+  itemId             String
+  colorName          String
+  colorCode          String?
+  uom                String?
+  sellPrice          Decimal    @default(0) @db.Decimal(15, 2)
+  costPrice          Decimal    @default(0) @db.Decimal(15, 2)
+  contractPricesJson Json?
+  weightKg           Decimal    @default(0) @db.Decimal(12, 4)
+  vatPercent         Decimal    @default(8) @db.Decimal(5, 2)
+  stockQty           Decimal    @default(0) @db.Decimal(15, 3)
+  imageUrl           String?
+  note               String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  item               MasterItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@index([colorName])
+  @@map("product_variants")
+}
+
+model ProductInboundReceipt {
+  id            String               @id @default(uuid())
+  receiptCode   String               @unique
+  warehouseName String
+  supplierName  String?
+  note          String?
+  createdByName String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  lines         ProductInboundLine[]
+
+  @@map("product_inbound_receipts")
+}
+
+model ProductInboundLine {
+  id            String                @id @default(uuid())
+  receiptId     String
+  mode          String                @default("EXISTING") // EXISTING | NEW
+  itemId        String?
+  itemSku       String
+  itemName      String
+  variantId     String?
+  colorName     String?
+  uom           String                @default("Cái")
+  qty           Decimal               @db.Decimal(15, 3)
+  costPrice     Decimal               @default(0) @db.Decimal(15, 2)
+  sellPrice     Decimal               @default(0) @db.Decimal(15, 2)
+  weightKg      Decimal               @default(0) @db.Decimal(12, 4)
+  categoryCode  String?
+  typeCode      String?
+  brandCode     String?
+  groupCode     String?
+  createdAt     DateTime              @default(now())
+  receipt       ProductInboundReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  @@index([receiptId])
+  @@map("product_inbound_lines")
 }
 
 model InventoryItem {

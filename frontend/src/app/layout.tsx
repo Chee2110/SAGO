@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
 import PageTransition3D from '../components/PageTransition3D';
 import GlobalAIChatWidget from '../components/GlobalAIChatWidget';
+import GlobalTableEnhancer from '../components/GlobalTableEnhancer';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
@@ -62,6 +63,7 @@ export default function RootLayout({
         </div>
 
         <GlobalAIChatWidget />
+        <GlobalTableEnhancer />
       </body>
     </html>
   );

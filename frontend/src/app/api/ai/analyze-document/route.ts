@@ -1,10 +1,70 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const BOSOL_ENGINE_URL = process.env.BOSOL_DRAWING_ENGINE_URL || 'http://localhost:8001';
+
+function rewriteBosolUrls(obj: unknown): unknown {
+  if (typeof obj === 'string') {
+    return obj.replaceAll('/static/catalog_images/', '/api/bosol/image/');
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(rewriteBosolUrls);
+  }
+  if (obj && typeof obj === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+      out[k] = rewriteBosolUrls(v);
+    }
+    return out;
+  }
+  return obj;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    
-    // Attempt to call FastAPI microservice on port 8000
+    const uploadedFile = formData.get('file');
+
+    // 1. Ưu tiên gọi Bộ máy Đọc & Bóc tách Bản vẽ thật BOSOL AI (nhân bản trong SAGO, port 8001) khi có file thật
+    if (uploadedFile && uploadedFile instanceof Blob && uploadedFile.size > 0) {
+      try {
+        const bosolForm = new FormData();
+        const fname =
+          'name' in uploadedFile && typeof uploadedFile.name === 'string'
+            ? uploadedFile.name
+            : 'drawing.pdf';
+        bosolForm.append('file', uploadedFile, fname);
+        bosolForm.append('mode', 'auto');
+
+        const bosolRes = await fetch(`${BOSOL_ENGINE_URL}/api/drawing/analyze`, {
+          method: 'POST',
+          body: bosolForm,
+        });
+
+        if (bosolRes.ok) {
+          const raw = rewriteBosolUrls(await bosolRes.json()) as Record<string, unknown>;
+          return NextResponse.json({
+            status: 'SUCCESS',
+            filename: raw.filename || fname,
+            engine: raw.engine || 'BOSOL_AI_DRAWING_ENGINE',
+            confidenceScore: raw.confidenceScore ?? 0.96,
+            docType: raw.isCadDrawing ? 'CAD_DRAWING' : 'PDF_DOCUMENT',
+            answer: raw.reportMarkdown || 'Đã hoàn tất phân tích bản vẽ bằng BOSOL AI.',
+            titleBlock: raw.titleBlock || {},
+            extractedItems: raw.extractedItems || [],
+            pageImages: raw.pageImages || [],
+            visualMatches: raw.visualMatches || [],
+            structured: raw.structured || null,
+            vlmRawText: raw.vlmRawText || '',
+            processingSeconds: raw.processingSeconds || 0,
+            analysisMode: raw.analysisMode || 'CAD_DRAWING_TO_ORDER',
+          });
+        }
+      } catch (bosolErr) {
+        console.warn('BOSOL Drawing Engine unavailable, falling back:', bosolErr);
+      }
+    }
+
+    // 2. Fallback to legacy FastAPI microservice on port 8000 if available
     try {
       const fastApiResponse = await fetch('http://localhost:8000/api/v1/ai/analyze-document', {
         method: 'POST',

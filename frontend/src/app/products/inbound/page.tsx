@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   CategoryRecord,
@@ -10,10 +10,8 @@ import {
   ProductItem,
   InboundReceipt,
   InboundReceiptLine,
-  loadProductStore,
-  createInboundReceiptInStore,
-  updateInboundReceiptInStore,
-  deleteInboundReceiptFromStore,
+  catalogApi,
+  notifyCatalogUpdated,
 } from '@/lib/productStore';
 import {
   ArrowDownToLine,
@@ -22,223 +20,327 @@ import {
   Edit3,
   Trash2,
   CheckCircle2,
-  Scale,
   X,
   Search,
   Layers,
-  Sparkles,
   FileText,
   ArrowLeft,
+  Loader2,
+  Palette,
+  AlertTriangle,
 } from 'lucide-react';
+
+interface DraftLine extends InboundReceiptLine {
+  localId: string;
+  availableVariants?: Array<{
+    id: string;
+    colorName: string;
+    uom: string;
+    costPrice: number;
+    sellPrice: number;
+    weightKg: number;
+    stockQty: number;
+  }>;
+  skuSearchText?: string;
+}
 
 export default function ProductsInboundReceiptPage() {
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [productTypes, setProductTypes] = useState<ProductTypeRecord[]>([]);
   const [brands, setBrands] = useState<BrandRecord[]>([]);
   const [productGroups, setProductGroups] = useState<ProductGroupRecord[]>([]);
-  const [products, setProducts] = useState<ProductItem[]>([]);
   const [receipts, setReceipts] = useState<InboundReceipt[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Modal Tạo / Sửa Phiếu nhập kho
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
   const [receiptCode, setReceiptCode] = useState('');
-  const [warehouseName, setWarehouseName] = useState('Kho Trung tâm Bình Dương (VSIP 1)');
-  const [supplierName, setSupplierName] = useState('Tập đoàn Hòa Phát');
-  const [receiverName, setReceiverName] = useState('Đặng Quốc Khánh');
+  const [warehouseName, setWarehouseName] = useState('Kho Trung tâm SAGO');
+  const [supplierName, setSupplierName] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState<InboundReceiptLine[]>([]);
+  const [lines, setLines] = useState<DraftLine[]>([]);
 
-  const syncFromStore = () => {
-    const data = loadProductStore();
-    setCategories(data.categories);
-    setProductTypes(data.productTypes);
-    setBrands(data.brands);
-    setProductGroups(data.productGroups);
-    setProducts(data.products);
-    setReceipts(data.inboundReceipts);
-  };
-
-  useEffect(() => {
-    syncFromStore();
-    const handleStoreUpdate = () => syncFromStore();
-    window.addEventListener('sago-product-store-updated', handleStoreUpdate);
-    window.addEventListener('storage', handleStoreUpdate);
-    return () => {
-      window.removeEventListener('sago-product-store-updated', handleStoreUpdate);
-      window.removeEventListener('storage', handleStoreUpdate);
-    };
-  }, []);
+  // Live SKU search dropdown per line
+  const [activeSearchLineId, setActiveSearchLineId] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<ProductItem[]>([]);
+  const [searchingSku, setSearchingSku] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4500);
+    setTimeout(() => setToastMsg(null), 4000);
   };
 
-  const createDefaultExistingLine = (allProds: ProductItem[]): InboundReceiptLine => {
-    const first = allProds[0];
-    return {
-      lineId: `LINE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      mode: 'EXISTING',
-      productId: first?.id || '',
-      productCode: first?.code || 'TP-SS400-T10',
-      productName: first?.name || 'Thép tấm cán nóng SS400',
-      categoryName: first?.categoryName || categories[0]?.name || 'Kim loại Tấm & Cuộn',
-      typeName: first?.typeName || productTypes[0]?.name || 'Nguyên vật liệu chính',
-      brandName: first?.brandName || brands[0]?.name || 'Tập đoàn Hòa Phát',
-      groupName: first?.groupName || productGroups[0]?.name || 'Thép tấm cán nóng SS400',
-      lengthMm: first?.lengthMm || 6000,
-      widthMm: first?.widthMm || 1500,
-      thicknessMm: first?.thicknessMm || 10,
-      density: first?.density || 7.85,
-      primaryUom: first?.primaryUom || 'Tấm',
-      secondaryUom: first?.secondaryUom || 'Kg',
-      weightPerUnitKg: first?.weightPerUnitKg || 706.5,
-      qty: 10,
-      costPrice: first?.costPrice || 13800000,
-      sellPrice: first?.sellPrice || 15200000,
-      minStockQty: first?.minStockQty || 15,
-      warehouseLocation: first?.warehouseLocation || 'Kho Bình Dương • Kệ A-02',
-      aiAliases: first?.aiAliases || ['Thép tấm 10 ly'],
-    };
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [cats, types, brs, grps, recs] = await Promise.all([
+        catalogApi.listCategories(),
+        catalogApi.listTypes(),
+        catalogApi.listBrands(),
+        catalogApi.listGroups(),
+        catalogApi.listInboundReceipts(),
+      ]);
+      setCategories(cats);
+      setProductTypes(types);
+      setBrands(brs);
+      setProductGroups(grps);
+      setReceipts(recs);
+      setErrorMsg(null);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Không thể tải dữ liệu phiếu nhập kho từ PostgreSQL.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const runSkuSearch = async (query: string) => {
+    setSearchingSku(true);
+    try {
+      const res = await catalogApi.listProducts({ search: query, limit: 15, page: 1 });
+      setSearchResults(res.data || []);
+    } catch {
+      setSearchResults([]);
+    } finally {
+      setSearchingSku(false);
+    }
   };
 
-  const createDefaultNewLine = (): InboundReceiptLine => {
-    return {
-      lineId: `LINE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      mode: 'NEW',
-      productId: '',
-      productCode: `HH-MOI-${Math.floor(100 + Math.random() * 900)}`,
-      productName: '',
-      categoryName: categories[0]?.name || 'Kim loại Tấm & Cuộn',
-      typeName: productTypes[0]?.name || 'Nguyên vật liệu chính',
-      brandName: brands[0]?.name || 'Tập đoàn Hòa Phát',
-      groupName: productGroups[0]?.name || 'Thép tấm cán nóng SS400',
-      lengthMm: 2000,
-      widthMm: 1000,
-      thicknessMm: 10,
-      density: 7.85,
-      primaryUom: 'Tấm',
-      secondaryUom: 'Kg',
-      weightPerUnitKg: Number(((2000 * 1000 * 10 * 7.85) / 1000000).toFixed(2)),
-      qty: 25,
-      costPrice: 3200000,
-      sellPrice: 3850000,
-      minStockQty: 10,
-      warehouseLocation: 'Kho Bình Dương • Kệ A-05',
-      aiAliases: [],
-    };
-  };
+  const createBlankExistingLine = (): DraftLine => ({
+    localId: `L-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    mode: 'EXISTING',
+    itemId: null,
+    itemSku: '',
+    itemName: '',
+    variantId: null,
+    colorName: '',
+    uom: 'Chiếc',
+    qty: 1,
+    costPrice: 0,
+    sellPrice: 0,
+    weightKg: 0,
+    availableVariants: [],
+    skuSearchText: '',
+  });
 
-  const openCreateReceiptModal = () => {
+  const createBlankNewLine = (): DraftLine => ({
+    localId: `L-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    mode: 'NEW',
+    itemId: null,
+    itemSku: `HH-MOI-${Math.floor(100 + Math.random() * 899)}`,
+    itemName: '',
+    variantId: null,
+    colorName: 'Tiêu chuẩn',
+    uom: 'Chiếc',
+    qty: 10,
+    costPrice: 0,
+    sellPrice: 0,
+    weightKg: 0,
+    categoryCode: categories[0]?.code || null,
+    typeCode: productTypes[0]?.code || null,
+    brandCode: brands[0]?.code || null,
+    groupCode: productGroups[0]?.code || null,
+  });
+
+  const openCreateModal = () => {
     setEditingReceiptId(null);
-    setReceiptCode(`PNK-2026-00${receipts.length + 1}`);
-    setWarehouseName('Kho Trung tâm Bình Dương (VSIP 1)');
-    setSupplierName(brands[0]?.name || 'Tập đoàn Hòa Phát');
-    setReceiverName('Đặng Quốc Khánh');
+    setReceiptCode(`PNK-${new Date().getFullYear()}-${String(receipts.length + 1).padStart(3, '0')}`);
+    setWarehouseName('Kho Trung tâm SAGO');
+    setSupplierName(brands[0]?.name || '');
     setNote('Nhập kho hàng hóa bổ sung');
-    setLines([createDefaultExistingLine(products)]);
+    setLines([createBlankExistingLine()]);
+    setActiveSearchLineId(null);
+    setSearchResults([]);
     setIsModalOpen(true);
   };
 
-  const openEditReceiptModal = (receipt: InboundReceipt) => {
+  const openEditModal = async (receipt: InboundReceipt) => {
     setEditingReceiptId(receipt.id);
     setReceiptCode(receipt.receiptCode);
     setWarehouseName(receipt.warehouseName);
-    setSupplierName(receipt.supplierName);
-    setReceiverName(receipt.receiverName);
-    setNote(receipt.note);
-    setLines(receipt.lines.map((l) => ({ ...l })));
+    setSupplierName(receipt.supplierName || '');
+    setNote(receipt.note || '');
+    const draftLines: DraftLine[] = await Promise.all(
+      (receipt.lines || []).map(async (l, idx) => {
+        let availableVariants: DraftLine['availableVariants'] = [];
+        if (l.mode === 'EXISTING' && l.itemSku) {
+          try {
+            const p = await catalogApi.getProduct(l.itemSku);
+            availableVariants = (p.colorVariants || []).map((v) => ({
+              id: v.id,
+              colorName: v.colorName,
+              uom: v.uom,
+              costPrice: v.costPrice,
+              sellPrice: v.sellPrice,
+              weightKg: v.weightKg,
+              stockQty: v.stockQty,
+            }));
+          } catch {
+            availableVariants = [];
+          }
+        }
+        return {
+          ...l,
+          localId: l.id || `EDIT-${idx}-${Date.now()}`,
+          skuSearchText: l.itemSku,
+          availableVariants,
+        };
+      }),
+    );
+    setLines(draftLines.length > 0 ? draftLines : [createBlankExistingLine()]);
     setIsModalOpen(true);
   };
 
-  const updateLine = (lineId: string, patch: Partial<InboundReceiptLine>) => {
+  const pickProductForLine = (localId: string, item: ProductItem) => {
+    const vars = (item.colorVariants || []).map((v) => ({
+      id: v.id,
+      colorName: v.colorName,
+      uom: v.uom || item.primaryUom,
+      costPrice: v.costPrice || item.costPrice,
+      sellPrice: v.sellPrice || item.sellPrice,
+      weightKg: v.weightKg || 0,
+      stockQty: v.stockQty || 0,
+    }));
+    const firstVar = vars[0];
+    setLines((prev) =>
+      prev.map((l) =>
+        l.localId === localId
+          ? {
+              ...l,
+              mode: 'EXISTING',
+              itemId: item.id,
+              itemSku: item.code,
+              itemName: item.name,
+              skuSearchText: item.code,
+              variantId: firstVar?.id || null,
+              colorName: firstVar?.colorName || item.color || 'Tiêu chuẩn',
+              uom: firstVar?.uom || item.primaryUom,
+              costPrice: firstVar?.costPrice ?? item.costPrice,
+              sellPrice: firstVar?.sellPrice ?? item.sellPrice,
+              weightKg: firstVar?.weightKg ?? item.weightPerUnitKg,
+              categoryCode: item.categoryCode || null,
+              typeCode: item.typeCode || null,
+              brandCode: item.brandCode || null,
+              groupCode: item.groupCode || null,
+              availableVariants: vars,
+            }
+          : l,
+      ),
+    );
+    setActiveSearchLineId(null);
+    setSearchResults([]);
+  };
+
+  const handleSelectVariant = (localId: string, variantId: string) => {
     setLines((prev) =>
       prev.map((l) => {
-        if (l.lineId !== lineId) return l;
-        const merged = { ...l, ...patch };
-        // Nếu người dùng đổi kích thước/tỷ trọng của hàng hóa mới, tự động tính lại số Kg
-        if (
-          patch.lengthMm !== undefined ||
-          patch.widthMm !== undefined ||
-          patch.thicknessMm !== undefined ||
-          patch.density !== undefined
-        ) {
-          merged.weightPerUnitKg = Number(
-            (
-              (merged.lengthMm * merged.widthMm * merged.thicknessMm * merged.density) /
-              1000000
-            ).toFixed(2),
-          );
-        }
-        return merged;
+        if (l.localId !== localId) return l;
+        const v = l.availableVariants?.find((x) => x.id === variantId);
+        if (!v) return l;
+        return {
+          ...l,
+          variantId: v.id,
+          colorName: v.colorName,
+          uom: v.uom,
+          costPrice: v.costPrice,
+          sellPrice: v.sellPrice,
+          weightKg: v.weightKg,
+        };
       }),
     );
   };
 
-  const handleSelectExistingProductOnLine = (lineId: string, prodId: string) => {
-    const found = products.find((p) => p.id === prodId);
-    if (!found) return;
-    updateLine(lineId, {
-      mode: 'EXISTING',
-      productId: found.id,
-      productCode: found.code,
-      productName: found.name,
-      categoryName: found.categoryName,
-      typeName: found.typeName,
-      brandName: found.brandName,
-      groupName: found.groupName,
-      lengthMm: found.lengthMm,
-      widthMm: found.widthMm,
-      thicknessMm: found.thicknessMm,
-      density: found.density,
-      primaryUom: found.primaryUom,
-      secondaryUom: found.secondaryUom,
-      weightPerUnitKg: found.weightPerUnitKg,
-      costPrice: found.costPrice,
-      sellPrice: found.sellPrice,
-      minStockQty: found.minStockQty,
-      warehouseLocation: found.warehouseLocation,
-      aiAliases: found.aiAliases,
-    });
+  const updateLine = (localId: string, patch: Partial<DraftLine>) => {
+    setLines((prev) => prev.map((l) => (l.localId === localId ? { ...l, ...patch } : l)));
   };
 
-  const handleRemoveLine = (lineId: string) => {
-    if (lines.length <= 1) return;
-    setLines((prev) => prev.filter((l) => l.lineId !== lineId));
+  const removeLine = (localId: string) => {
+    setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.localId !== localId) : prev));
   };
 
-  const handleSaveReceipt = (e: React.FormEvent) => {
+  const handleSaveReceipt = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    const payload = {
-      receiptCode: receiptCode.trim().toUpperCase(),
-      createdAt: nowStr,
-      warehouseName,
-      supplierName,
-      receiverName,
-      note,
-      lines,
-    };
-
-    if (editingReceiptId) {
-      const res = updateInboundReceiptInStore(editingReceiptId, payload);
-      showToast(res.summary);
-    } else {
-      const res = createInboundReceiptInStore(payload);
-      showToast(res.summary);
+    const invalidExisting = lines.find((l) => l.mode === 'EXISTING' && !l.itemSku.trim());
+    if (invalidExisting) {
+      showToast('Vui lòng chọn mã hàng hóa có sẵn cho tất cả các dòng EXISTING.');
+      return;
     }
-    syncFromStore();
-    setIsModalOpen(false);
+    const invalidNew = lines.find(
+      (l) => l.mode === 'NEW' && (!l.itemSku.trim() || !l.itemName.trim()),
+    );
+    if (invalidNew) {
+      showToast('Vui lòng nhập đầy đủ Mã và Tên cho dòng hàng hóa MỚI.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        receiptCode: receiptCode.trim().toUpperCase(),
+        warehouseName: warehouseName.trim() || 'Kho Trung tâm SAGO',
+        supplierName: supplierName.trim(),
+        note: note.trim(),
+        lines: lines.map((l) => ({
+          mode: l.mode,
+          itemId: l.itemId || undefined,
+          itemSku: l.itemSku.trim().toUpperCase(),
+          itemName: l.itemName.trim(),
+          variantId: l.variantId || undefined,
+          colorName: l.colorName.trim() || 'Tiêu chuẩn',
+          uom: l.uom.trim() || 'Chiếc',
+          qty: Number(l.qty) || 0,
+          costPrice: Number(l.costPrice) || 0,
+          sellPrice: Number(l.sellPrice) || 0,
+          weightKg: Number(l.weightKg) || 0,
+          categoryCode: l.categoryCode || undefined,
+          typeCode: l.typeCode || undefined,
+          brandCode: l.brandCode || undefined,
+          groupCode: l.groupCode || undefined,
+        })),
+      };
+
+      if (editingReceiptId) {
+        await catalogApi.updateInboundReceipt(editingReceiptId, payload);
+        showToast(`Đã cập nhật chênh lệch phiếu nhập ${payload.receiptCode} trên PostgreSQL!`);
+      } else {
+        await catalogApi.createInboundReceipt(payload);
+        showToast(`Đã lưu phiếu nhập ${payload.receiptCode} và đồng bộ tồn kho theo màu!`);
+      }
+      setIsModalOpen(false);
+      await loadAll();
+      notifyCatalogUpdated();
+    } catch (err: any) {
+      showToast(`Lỗi lưu phiếu nhập: ${err?.message || 'Thất bại'}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDeleteReceipt = (receipt: InboundReceipt) => {
-    const res = deleteInboundReceiptFromStore(receipt.id);
-    syncFromStore();
-    showToast(res.summary);
+  const handleDeleteReceipt = async (receipt: InboundReceipt) => {
+    if (
+      !window.confirm(
+        `Xóa phiếu nhập ${receipt.receiptCode}? Hệ thống sẽ trừ hoàn trả tồn kho các mặt hàng có sẵn và XÓA các hàng hóa tạo mới bởi phiếu này.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await catalogApi.deleteInboundReceipt(receipt.id);
+      showToast(`Đã xóa phiếu nhập ${receipt.receiptCode} và hoàn trả tồn kho!`);
+      await loadAll();
+      notifyCatalogUpdated();
+    } catch (err: any) {
+      showToast(`Lỗi xóa phiếu nhập: ${err?.message || 'Thất bại'}`);
+    }
   };
 
   const filteredReceipts = receipts.filter((r) => {
@@ -246,295 +348,244 @@ export default function ProductsInboundReceiptPage() {
     if (!q) return true;
     return (
       r.receiptCode.toLowerCase().includes(q) ||
-      r.supplierName.toLowerCase().includes(q) ||
-      r.lines.some(
+      (r.supplierName || '').toLowerCase().includes(q) ||
+      (r.lines || []).some(
         (l) =>
-          l.productCode.toLowerCase().includes(q) || l.productName.toLowerCase().includes(q),
+          l.itemSku.toLowerCase().includes(q) ||
+          l.itemName.toLowerCase().includes(q) ||
+          l.colorName.toLowerCase().includes(q),
       )
     );
   });
 
+  const totalReceiptLines = receipts.reduce((s, r) => s + (r.lines?.length || 0), 0);
+  const totalQtyIn = receipts.reduce(
+    (s, r) => s + (r.lines || []).reduce((ls, l) => ls + Number(l.qty || 0), 0),
+    0,
+  );
+  const totalValueIn = receipts.reduce(
+    (s, r) =>
+      s + (r.lines || []).reduce((ls, l) => ls + Number(l.qty || 0) * Number(l.costPrice || 0), 0),
+    0,
+  );
+
   return (
-    <div className="p-6 space-y-6 max-w-[1680px] mx-auto">
+    <div className="p-6 space-y-5 max-w-[1680px] mx-auto">
       {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 max-w-xl">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
           <span className="text-sm font-semibold">{toastMsg}</span>
         </div>
       )}
 
-      {/* 1. HEADER */}
-      <div className="sago-glass-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <Link
-            href="/products"
-            className="w-10 h-10 rounded-xl bg-white border border-teal-200 flex items-center justify-center text-slate-700 hover:bg-teal-50"
-            title="Quay lại Quản lý hàng hóa"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white flex items-center justify-center shadow-md">
-            <ArrowDownToLine className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#059669] text-white flex items-center justify-center shadow-md shrink-0">
+            <ArrowDownToLine className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-extrabold text-slate-900">
-                Nhập kho Hàng hóa (Cộng tồn Hàng có sẵn • Thêm Hàng hóa mới • Đồng bộ Sửa/Xóa)
-              </h1>
+              <h1 className="text-lg font-extrabold text-slate-900">Nhập kho Hàng hóa</h1>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 border border-teal-200 whitespace-nowrap">
-                Liên kết trực tiếp với Tab Hàng hóa
+                Đồng bộ 2 Chiều PostgreSQL • Theo từng biến thể màu
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Hàng có sẵn sẽ được cộng tồn; hàng mới sẽ được tự động thêm vào trang Quản lý hàng hóa; khi sửa phiếu sẽ cộng/trừ chênh lệch; khi xóa phiếu sẽ trừ hoàn tác hoặc xóa hẳn hàng mới của phiếu đó
+              Cộng tồn trực tiếp vào đúng màu sắc có sẵn, tự thêm mới hàng hóa nếu là SKU mới, sửa tự tính chênh lệch và xóa tự hoàn trả tồn kho
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2">
           <Link
-            href="/products"
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5"
+            href="/products?tab=HANG_HOA"
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"
           >
-            <Package className="w-4 h-4 text-teal-700" />
-            <span>Xem Bảng Hàng hóa ({products.length} mã)</span>
+            <ArrowLeft className="w-3.5 h-3.5" /> Về Hàng hóa
           </Link>
-
           <button
             type="button"
-            onClick={openCreateReceiptModal}
-            className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+            onClick={openCreateModal}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#059669] hover:from-[#0F766E] hover:to-[#047857] text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>Lập Phiếu Nhập kho Mới</span>
+            <PlusCircle className="w-4 h-4" /> Lập Phiếu Nhập Kho
           </button>
         </div>
       </div>
 
-      {/* 2. THẺ TÓM TẮT QUY TẮC ĐỒNG BỘ */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="sago-card rounded-2xl p-4 border-l-4 border-l-teal-600">
-          <div className="font-extrabold text-slate-900 text-sm">
-            1. Nhập Hàng có sẵn hoặc Hàng mới
+      {/* KPI */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="sago-card rounded-2xl p-4">
+          <div className="text-xs font-bold text-slate-500 uppercase">Tổng số Phiếu nhập</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+            {receipts.length} phiếu
           </div>
-          <p className="text-slate-600 mt-1 leading-relaxed">
-            Nếu chọn <strong>Hàng hóa có sẵn</strong>, số lượng nhập sẽ cộng trực tiếp vào tồn kho. Nếu chọn <strong>Hàng hóa mới</strong>, hệ thống tự động tạo mặt hàng mới bên Tab Hàng hóa.
-          </p>
         </div>
-
-        <div className="sago-card rounded-2xl p-4 border-l-4 border-l-blue-600">
-          <div className="font-extrabold text-slate-900 text-sm">
-            2. Chỉnh sửa Phiếu → Cộng / Trừ Chênh lệch
+        <div className="sago-card rounded-2xl p-4">
+          <div className="text-xs font-bold text-slate-500 uppercase">Tổng dòng hàng nhập</div>
+          <div className="text-2xl font-extrabold text-teal-700 mt-1 tabular-nums">
+            {totalReceiptLines} dòng
           </div>
-          <p className="text-slate-600 mt-1 leading-relaxed">
-            Khi sửa số lượng trên phiếu nhập đã lưu, hệ thống tự tính <strong>Chênh lệch = Số lượng mới − Số lượng cũ</strong> để cộng thêm hoặc trừ bớt tồn kho tương ứng.
-          </p>
         </div>
-
-        <div className="sago-card rounded-2xl p-4 border-l-4 border-l-rose-600">
-          <div className="font-extrabold text-slate-900 text-sm">
-            3. Xóa Phiếu → Thu hồi tồn &amp; Xóa Hàng mới
+        <div className="sago-card rounded-2xl p-4">
+          <div className="text-xs font-bold text-slate-500 uppercase">Tổng số lượng nhập</div>
+          <div className="text-2xl font-extrabold text-indigo-700 mt-1 tabular-nums">
+            {totalQtyIn.toLocaleString('vi-VN')} đơn vị
           </div>
-          <p className="text-slate-600 mt-1 leading-relaxed">
-            Khi xóa một phiếu nhập kho, toàn bộ số lượng đã cộng vào hàng có sẵn sẽ bị trừ ngược lại, và <strong>các mặt hàng mới do phiếu đó tạo ra sẽ bị xóa luôn</strong> khỏi trang Hàng hóa.
-          </p>
+        </div>
+        <div className="sago-card rounded-2xl p-4">
+          <div className="text-xs font-bold text-slate-500 uppercase">Tổng giá trị nhập</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+            {totalValueIn.toLocaleString('vi-VN')} ₫
+          </div>
         </div>
       </div>
 
-      {/* 3. DANH SÁCH CÁC PHIẾU NHẬP KHO */}
-      <div className="sago-white-surface rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
+      {/* DANH SÁCH PHIẾU */}
+      <div className="sago-white-surface rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
             <FileText className="w-4 h-4 text-teal-700" />
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Danh sách Phiếu Nhập kho Hàng hóa ({filteredReceipts.length} phiếu)
-            </h2>
+            <span>Lịch sử Phiếu nhập kho ({filteredReceipts.length})</span>
           </div>
-
-          <div className="relative w-full sm:w-80">
+          <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm mã phiếu, nhà cung cấp, mã hàng..."
-              className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-teal-500"
+              placeholder="Tìm mã phiếu, NCC, SKU, màu..."
+              className="h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs w-64 outline-none focus:border-teal-500"
             />
           </div>
         </div>
 
-        {filteredReceipts.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
-            Chưa có phiếu nhập kho nào. Hãy bấm <strong>&ldquo;Lập Phiếu Nhập kho Mới&rdquo;</strong> ở góc phải phía trên.
+        {loading ? (
+          <div className="p-10 text-center text-slate-500 text-xs font-semibold">
+            <Loader2 className="w-5 h-5 animate-spin inline mr-2 text-teal-600" />
+            Đang tải phiếu nhập từ PostgreSQL...
+          </div>
+        ) : filteredReceipts.length === 0 ? (
+          <div className="p-12 text-center space-y-2">
+            <Package className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-bold text-slate-600">Chưa có phiếu nhập kho nào</p>
+            <p className="text-xs text-slate-400">
+              Nhấn “Lập Phiếu Nhập Kho” để cộng tồn kho theo từng màu sắc hoặc thêm mã hàng mới.
+            </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {filteredReceipts.map((rcp) => {
-              const totalValue = rcp.lines.reduce((s, l) => s + l.qty * l.costPrice, 0);
-              const totalKg = rcp.lines.reduce((s, l) => s + l.qty * l.weightPerUnitKg, 0);
-
-              return (
-                <div
-                  key={rcp.id}
-                  className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-2xs"
-                >
-                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="font-mono font-extrabold text-teal-800 text-sm px-2.5 py-0.5 rounded-lg bg-teal-100 border border-teal-200">
-                        {rcp.receiptCode}
+          <div className="divide-y divide-slate-100">
+            {filteredReceipts.map((r) => (
+              <div key={r.id} className="p-4 space-y-2.5 hover:bg-slate-50/60 transition">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-mono font-extrabold text-teal-700 text-sm">
+                      {r.receiptCode}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+                      {r.warehouseName}
+                    </span>
+                    {r.supplierName && (
+                      <span className="text-xs text-slate-600 font-semibold">
+                        NCC: {r.supplierName}
                       </span>
-                      <span className="text-xs font-bold text-slate-800">
-                        Kho nhập: {rcp.warehouseName}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        • Nhà cung cấp: <strong>{rcp.supplierName}</strong>
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        • Thời gian: {rcp.createdAt}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditReceiptModal(rcp)}
-                        className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Sửa Phiếu (Cộng/Trừ chênh lệch)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReceipt(rcp)}
-                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Xóa Phiếu nhập</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-3">
-                    {rcp.note && (
-                      <div className="text-xs text-slate-600">
-                        Ghi chú phiếu: <span className="font-semibold text-slate-800">{rcp.note}</span>
-                      </div>
                     )}
-
-                    <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-bold">
-                          <tr>
-                            <th className="p-3 whitespace-nowrap">Mã hàng hóa</th>
-                            <th className="p-3">Tên hàng hóa</th>
-                            <th className="p-3 whitespace-nowrap">Danh mục</th>
-                            <th className="p-3 whitespace-nowrap">Loại hàng hóa</th>
-                            <th className="p-3 whitespace-nowrap">Thương hiệu</th>
-                            <th className="p-3 whitespace-nowrap">Nhóm hàng hóa</th>
-                            <th className="p-3 whitespace-nowrap">Loại tác động</th>
-                            <th className="p-3 text-right whitespace-nowrap">Số lượng Nhập</th>
-                            <th className="p-3 text-right whitespace-nowrap">Tổng Trọng lượng</th>
-                            <th className="p-3 text-right whitespace-nowrap">Đơn giá vốn / Thành tiền</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {rcp.lines.map((line) => (
-                            <tr key={line.lineId} className="hover:bg-slate-50/60">
-                              <td className="p-3 font-mono font-extrabold text-teal-700 whitespace-nowrap">
-                                {line.productCode}
-                              </td>
-                              <td className="p-3 font-bold text-slate-900 min-w-[200px]">
-                                {line.productName}
-                              </td>
-                              <td className="p-3 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold text-[11px]">
-                                  {line.categoryName}
-                                </span>
-                              </td>
-                              <td className="p-3 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold text-[11px]">
-                                  {line.typeName}
-                                </span>
-                              </td>
-                              <td className="p-3 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[11px]">
-                                  {line.brandName}
-                                </span>
-                              </td>
-                              <td className="p-3 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px]">
-                                  {line.groupName}
-                                </span>
-                              </td>
-                              <td className="p-3 whitespace-nowrap">
-                                {line.mode === 'NEW' ? (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200 whitespace-nowrap">
-                                    <Sparkles className="w-3 h-3" />
-                                    <span>Hàng hóa mới</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-                                    <Layers className="w-3 h-3" />
-                                    <span>Hàng có sẵn</span>
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">
-                                +{line.qty.toLocaleString('vi-VN')} {line.primaryUom}
-                              </td>
-                              <td className="p-3 text-right font-bold text-slate-700 whitespace-nowrap">
-                                {(line.qty * line.weightPerUnitKg).toLocaleString('vi-VN')}{' '}
-                                {line.secondaryUom}
-                              </td>
-                              <td className="p-3 text-right whitespace-nowrap">
-                                <div className="font-extrabold text-slate-900">
-                                  {(line.qty * line.costPrice).toLocaleString('vi-VN')} ₫
-                                </div>
-                                <div className="text-[11px] text-slate-500">
-                                  Đơn giá: {line.costPrice.toLocaleString('vi-VN')} ₫ /{' '}
-                                  {line.primaryUom}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-6 pt-1 text-xs">
-                      <div className="text-slate-600">
-                        Tổng khối lượng phiếu:{' '}
-                        <strong className="text-slate-900">
-                          {totalKg.toLocaleString('vi-VN')} Kg
-                        </strong>
-                      </div>
-                      <div className="text-slate-600">
-                        Tổng giá trị nhập kho:{' '}
-                        <strong className="text-teal-800 text-sm">
-                          {totalValue.toLocaleString('vi-VN')} ₫
-                        </strong>
-                      </div>
-                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      {new Date(r.createdAt).toLocaleString('vi-VN')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(r)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Sửa chênh lệch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReceipt(r)}
+                      className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Xóa &amp; Hoàn kho
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+                {r.note && <p className="text-xs text-slate-500">Ghi chú: {r.note}</p>}
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left text-[11.5px]">
+                    <thead className="bg-slate-50 text-slate-600 font-bold">
+                      <tr>
+                        <th className="p-2">Loại</th>
+                        <th className="p-2">Mã hàng</th>
+                        <th className="p-2">Tên hàng hóa</th>
+                        <th className="p-2">Màu sắc</th>
+                        <th className="p-2 text-right">Số lượng</th>
+                        <th className="p-2 text-right">Đơn giá nhập</th>
+                        <th className="p-2 text-right">Thành tiền</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {(r.lines || []).map((l, idx) => (
+                        <tr key={l.id || idx}>
+                          <td className="p-2 whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                                l.mode === 'NEW'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {l.mode === 'NEW' ? 'Hàng mới' : 'Có sẵn'}
+                            </span>
+                          </td>
+                          <td className="p-2 font-mono font-bold text-teal-700">{l.itemSku}</td>
+                          <td className="p-2 font-semibold text-slate-900">{l.itemName}</td>
+                          <td className="p-2">
+                            <span className="inline-flex items-center gap-1 text-purple-800 font-semibold">
+                              <Palette className="w-3 h-3" /> {l.colorName}
+                            </span>
+                          </td>
+                          <td className="p-2 text-right font-extrabold tabular-nums">
+                            {Number(l.qty).toLocaleString('vi-VN')} {l.uom}
+                          </td>
+                          <td className="p-2 text-right tabular-nums">
+                            {Number(l.costPrice).toLocaleString('vi-VN')} ₫
+                          </td>
+                          <td className="p-2 text-right font-bold tabular-nums">
+                            {(Number(l.qty) * Number(l.costPrice)).toLocaleString('vi-VN')} ₫
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
-      {/* 4. MODAL LẬP / CHỈNH SỬA PHIẾU NHẬP KHO */}
+      {/* MODAL TẠO / SỬA PHIẾU NHẬP KHO */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <ArrowDownToLine className="w-5 h-5 text-teal-600" />
-                <h3 className="text-base font-extrabold text-slate-900">
+        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-teal-700" />
+                <h2 className="text-base font-extrabold text-slate-900">
                   {editingReceiptId
-                    ? `Chỉnh sửa Phiếu Nhập kho: ${receiptCode} (Tự động cập nhật Cộng/Trừ chênh lệch)`
-                    : 'Lập Phiếu Nhập kho Hàng hóa Mới'}
-                </h3>
+                    ? `Chỉnh sửa Phiếu nhập ${receiptCode} (Tự cộng/trừ chênh lệch)`
+                    : 'Lập Phiếu nhập kho mới (Đồng bộ PostgreSQL)'}
+                </h2>
               </div>
               <button
                 type="button"
@@ -545,376 +596,317 @@ export default function ProductsInboundReceiptPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveReceipt} className="space-y-5 text-xs">
-              {/* Thông tin chung của phiếu nhập */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <form
+              onSubmit={handleSaveReceipt}
+              className="p-5 overflow-y-auto space-y-4 text-xs flex-1"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Mã Phiếu nhập *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Mã phiếu nhập *</label>
                   <input
                     required
                     value={receiptCode}
                     onChange={(e) => setReceiptCode(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Kho nhận hàng *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Kho nhận</label>
                   <input
-                    required
                     value={warehouseName}
                     onChange={(e) => setWarehouseName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nhà cung cấp / Nguồn nhập</label>
+                  <label className="block font-bold text-slate-700 mb-1">Nhà cung cấp</label>
                   <input
                     value={supplierName}
                     onChange={(e) => setSupplierName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ghi chú phiếu nhập</label>
+                  <label className="block font-bold text-slate-700 mb-1">Ghi chú</label>
                   <input
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   />
                 </div>
               </div>
 
-              {/* Danh sách các dòng hàng hóa trong phiếu */}
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-extrabold text-slate-900 text-sm">
-                    Danh sách Hàng hóa trong Phiếu nhập ({lines.length} dòng)
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLines((prev) => [...prev, createDefaultExistingLine(products)])
-                      }
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <PlusCircle className="w-3.5 h-3.5" />
-                      <span>+ Thêm dòng Hàng có sẵn</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLines((prev) => [...prev, createDefaultNewLine()])}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>+ Khai báo Hàng hóa Mới</span>
-                    </button>
-                  </div>
+              <div className="flex items-center justify-between pt-2">
+                <h3 className="font-extrabold text-slate-800">
+                  Danh sách dòng hàng ({lines.length})
+                </h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLines((prev) => [...prev, createBlankExistingLine()])}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold cursor-pointer"
+                  >
+                    + Thêm hàng có sẵn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLines((prev) => [...prev, createBlankNewLine()])}
+                    className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold cursor-pointer"
+                  >
+                    + Thêm hàng MỚI
+                  </button>
                 </div>
+              </div>
 
+              <div className="space-y-2.5">
                 {lines.map((line, idx) => (
                   <div
-                    key={line.lineId}
-                    className={`p-4 rounded-2xl border space-y-3 ${
+                    key={line.localId}
+                    className={`rounded-xl border p-3 space-y-2.5 ${
                       line.mode === 'NEW'
-                        ? 'bg-blue-50/40 border-blue-200'
-                        : 'bg-emerald-50/30 border-emerald-200'
+                        ? 'border-blue-200 bg-blue-50/30'
+                        : 'border-slate-200 bg-slate-50/50'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-slate-900">
-                          Dòng #{idx + 1}:
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleSelectExistingProductOnLine(
-                              line.lineId,
-                              products[0]?.id || '',
-                            )
-                          }
-                          className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
-                            line.mode === 'EXISTING'
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-white text-slate-600 border border-slate-200'
-                          }`}
-                        >
-                          Chọn Hàng hóa có sẵn (Cộng tồn)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateLine(line.lineId, {
-                              mode: 'NEW',
-                              productId: '',
-                              productCode: `HH-MOI-${Math.floor(100 + Math.random() * 900)}`,
-                              productName: '',
-                            })
-                          }
-                          className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
-                            line.mode === 'NEW'
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-white text-slate-600 border border-slate-200'
-                          }`}
-                        >
-                          Hàng hóa mới (Tự động thêm vào Tab Hàng hóa)
-                        </button>
-                      </div>
-
-                      {lines.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLine(line.lineId)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Bỏ dòng này</span>
-                        </button>
-                      )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
+                          line.mode === 'NEW'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        Dòng #{idx + 1} •{' '}
+                        {line.mode === 'NEW' ? 'TẠO HÀNG MỚI' : 'CỘNG TỒN HÀNG CÓ SẴN'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(line.localId)}
+                        className="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                      >
+                        Xóa dòng
+                      </button>
                     </div>
 
                     {line.mode === 'EXISTING' ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                        <div className="sm:col-span-2">
-                          <label className="block font-bold text-slate-700 mb-1">
-                            Chọn Hàng hóa có sẵn trong trang Hàng hóa *
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                        <div className="sm:col-span-4 relative">
+                          <label className="block font-bold text-slate-600 mb-1">
+                            Tìm mã/tên hàng (4.798 mã) *
+                          </label>
+                          <div className="flex gap-1">
+                            <input
+                              value={line.skuSearchText ?? line.itemSku}
+                              onFocus={() => {
+                                setActiveSearchLineId(line.localId);
+                                if ((line.skuSearchText ?? '').trim().length >= 1) {
+                                  runSkuSearch(line.skuSearchText ?? '');
+                                }
+                              }}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateLine(line.localId, { skuSearchText: val });
+                                setActiveSearchLineId(line.localId);
+                                runSkuSearch(val);
+                              }}
+                              placeholder="Gõ VD: A010107-01..."
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold"
+                            />
+                          </div>
+                          {activeSearchLineId === line.localId &&
+                            (searchingSku || searchResults.length > 0) && (
+                              <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                                {searchingSku && (
+                                  <div className="p-3 text-slate-500 text-center">
+                                    <Loader2 className="w-4 h-4 animate-spin inline mr-1" />
+                                    Đang tìm...
+                                  </div>
+                                )}
+                                {!searchingSku &&
+                                  searchResults.map((p) => (
+                                    <button
+                                      key={p.id}
+                                      type="button"
+                                      onClick={() => pickProductForLine(line.localId, p)}
+                                      className="w-full text-left px-3 py-2 hover:bg-teal-50 flex items-center justify-between gap-2 cursor-pointer"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="font-mono font-bold text-teal-700">
+                                          {p.code}
+                                        </div>
+                                        <div className="text-[11px] text-slate-700 truncate">
+                                          {p.name}
+                                        </div>
+                                      </div>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 shrink-0">
+                                        {p.variantCount || 1} màu
+                                      </span>
+                                    </button>
+                                  ))}
+                              </div>
+                            )}
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">
+                            Biến thể màu sắc
                           </label>
                           <select
-                            value={line.productId}
-                            onChange={(e) =>
-                              handleSelectExistingProductOnLine(line.lineId, e.target.value)
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-900"
+                            value={line.variantId || ''}
+                            onChange={(e) => handleSelectVariant(line.localId, e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"
                           >
-                            {products.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                [{p.code}] {p.name} (Tồn hiện tại: {p.stockQty} {p.primaryUom})
-                              </option>
-                            ))}
+                            {(line.availableVariants || []).length === 0 ? (
+                              <option value="">{line.colorName || 'Chọn mã hàng trước'}</option>
+                            ) : (
+                              (line.availableVariants || []).map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.colorName} (Tồn: {v.stockQty.toLocaleString('vi-VN')})
+                                </option>
+                              ))
+                            )}
                           </select>
                         </div>
 
-                        <div>
-                          <label className="block font-bold text-emerald-800 mb-1">
-                            Số lượng Nhập ({line.primaryUom}) *
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-slate-600 mb-1">
+                            Số lượng nhập ({line.uom})
                           </label>
                           <input
                             type="number"
-                            required
                             min={1}
+                            required
                             value={line.qty}
                             onChange={(e) =>
-                              updateLine(line.lineId, { qty: Number(e.target.value) })
+                              updateLine(line.localId, { qty: Number(e.target.value) })
                             }
-                            className="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white font-extrabold text-emerald-800"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-extrabold text-right"
                           />
                         </div>
 
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">
-                            Đơn giá nhập (VNĐ / {line.primaryUom})
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">
+                            Giá nhập (₫)
                           </label>
                           <input
                             type="number"
                             value={line.costPrice}
                             onChange={(e) =>
-                              updateLine(line.lineId, { costPrice: Number(e.target.value) })
+                              updateLine(line.localId, { costPrice: Number(e.target.value) })
                             }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-right"
                           />
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div>
-                            <label className="block font-bold text-blue-900 mb-1">
-                              Mã Hàng hóa Mới *
-                            </label>
-                            <input
-                              required
-                              value={line.productCode}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { productCode: e.target.value })
-                              }
-                              placeholder="VD: TP-Q345B-T16"
-                              className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white font-mono font-bold"
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <label className="block font-bold text-blue-900 mb-1">
-                              Tên Hàng hóa Mới *
-                            </label>
-                            <input
-                              required
-                              value={line.productName}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { productName: e.target.value })
-                              }
-                              placeholder="VD: Thép tấm cường độ cao Q345B (16x1500x6000mm)"
-                              className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white font-bold"
-                            />
-                          </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">Mã SKU mới *</label>
+                          <input
+                            required
+                            value={line.itemSku}
+                            onChange={(e) =>
+                              updateLine(line.localId, { itemSku: e.target.value })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold"
+                          />
                         </div>
-
-                        {/* Chọn Danh mục - Loại hàng hóa - Thương hiệu - Nhóm hàng hóa */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">Danh mục</label>
-                            <select
-                              value={line.categoryName}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { categoryName: e.target.value })
-                              }
-                              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                            >
-                              {categories.map((c) => (
-                                <option key={c.id} value={c.name}>
-                                  {c.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Loại hàng hóa
-                            </label>
-                            <select
-                              value={line.typeName}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { typeName: e.target.value })
-                              }
-                              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                            >
-                              {productTypes.map((t) => (
-                                <option key={t.id} value={t.name}>
-                                  {t.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Thương hiệu
-                            </label>
-                            <select
-                              value={line.brandName}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { brandName: e.target.value })
-                              }
-                              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                            >
-                              {brands.map((b) => (
-                                <option key={b.id} value={b.name}>
-                                  {b.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Nhóm hàng hóa
-                            </label>
-                            <select
-                              value={line.groupName}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { groupName: e.target.value })
-                              }
-                              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
-                            >
-                              {productGroups.map((g) => (
-                                <option key={g.id} value={g.name}>
-                                  {g.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                        <div className="sm:col-span-4">
+                          <label className="block font-bold text-slate-600 mb-1">
+                            Tên hàng hóa mới *
+                          </label>
+                          <input
+                            required
+                            value={line.itemName}
+                            onChange={(e) =>
+                              updateLine(line.localId, { itemName: e.target.value })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+                          />
                         </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Đơn vị Đếm
-                            </label>
-                            <input
-                              value={line.primaryUom}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { primaryUom: e.target.value })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Số Kg / 1 ĐV
-                            </label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={line.weightPerUnitKg}
-                              onChange={(e) =>
-                                updateLine(line.lineId, {
-                                  weightPerUnitKg: Number(e.target.value),
-                                })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-blue-900 mb-1">
-                              Số lượng Nhập *
-                            </label>
-                            <input
-                              type="number"
-                              required
-                              min={1}
-                              value={line.qty}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { qty: Number(e.target.value) })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-blue-400 bg-white font-extrabold text-blue-800"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Giá vốn (VNĐ)
-                            </label>
-                            <input
-                              type="number"
-                              value={line.costPrice}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { costPrice: Number(e.target.value) })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Giá bán (VNĐ)
-                            </label>
-                            <input
-                              type="number"
-                              value={line.sellPrice}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { sellPrice: Number(e.target.value) })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Tồn tối thiểu
-                            </label>
-                            <input
-                              type="number"
-                              value={line.minStockQty}
-                              onChange={(e) =>
-                                updateLine(line.lineId, { minStockQty: Number(e.target.value) })
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-slate-600 mb-1">Màu sắc</label>
+                          <input
+                            value={line.colorName}
+                            onChange={(e) =>
+                              updateLine(line.localId, { colorName: e.target.value })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-1">
+                          <label className="block font-bold text-slate-600 mb-1">ĐVT</label>
+                          <input
+                            value={line.uom}
+                            onChange={(e) => updateLine(line.localId, { uom: e.target.value })}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-slate-600 mb-1">Số lượng</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={line.qty}
+                            onChange={(e) =>
+                              updateLine(line.localId, { qty: Number(e.target.value) })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-right"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">Danh mục</label>
+                          <select
+                            value={line.categoryCode || ''}
+                            onChange={(e) =>
+                              updateLine(line.localId, { categoryCode: e.target.value })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          >
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.code}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">Thương hiệu</label>
+                          <select
+                            value={line.brandCode || ''}
+                            onChange={(e) =>
+                              updateLine(line.localId, { brandCode: e.target.value })
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                          >
+                            {brands.map((b) => (
+                              <option key={b.id} value={b.code}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">Giá nhập</label>
+                          <input
+                            type="number"
+                            value={line.costPrice}
+                            onChange={(e) =>
+                              updateLine(line.localId, { costPrice: Number(e.target.value) })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-bold"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-600 mb-1">Giá bán</label>
+                          <input
+                            type="number"
+                            value={line.sellPrice}
+                            onChange={(e) =>
+                              updateLine(line.localId, { sellPrice: Number(e.target.value) })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-bold"
+                          />
                         </div>
                       </div>
                     )}
@@ -928,15 +920,14 @@ export default function ProductsInboundReceiptPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer"
                 >
-                  Hủy
+                  Đóng
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold cursor-pointer shadow-xs"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-extrabold cursor-pointer disabled:opacity-50"
                 >
-                  {editingReceiptId
-                    ? 'Lưu Chỉnh sửa Phiếu & Cập nhật Chênh lệch Tồn kho'
-                    : 'Lưu Phiếu Nhập kho & Đồng bộ sang Trang Hàng hóa'}
+                  {saving ? 'Đang lưu...' : editingReceiptId ? 'Lưu chênh lệch' : 'Lưu phiếu nhập kho'}
                 </button>
               </div>
             </form>

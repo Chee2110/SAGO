@@ -61,3 +61,19 @@ redis_data/
 .pub/
 android/app/build/
 ios/Flutter/Generated.framework/
+
+# BOSOL Drawing Engine local binary caches, training datasets & runtime uploads
+bosol-drawing-engine/data/uploads/
+bosol-drawing-engine/app/static/catalog_images/
+bosol-drawing-engine/data/*.db-wal
+bosol-drawing-engine/data/*.db-shm
+bosol-drawing-engine/data/chroma_db/
+bosol-drawing-engine/training/knowledge_base/
+bosol-drawing-engine/training/drawing_order_pairs/
+bosol-drawing-engine/training/eval_benchmark/
+bosol-drawing-engine/training/finetune_datasets/
+bosol-drawing-engine/training/multimodal_samples/
+bosol-drawing-engine/.env
+
+# Extracted Excel product images (4,196+ images)
+frontend/public/uploads/products/

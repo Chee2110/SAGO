@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { loadProductStore } from '@/lib/productStore';
+import { catalogApi, clearLegacyProductLocalStorage } from '@/lib/productStore';
 
 interface PageTabsGroup {
   id: string;
@@ -139,22 +139,28 @@ export default function Header() {
 
   useEffect(() => {
     if (!isProductsCatalogPage) return;
+    clearLegacyProductLocalStorage();
+    let alive = true;
     const refresh = () => {
-      const data = loadProductStore();
-      setProductCounts({
-        DANH_MUC: data.categories.length,
-        LOAI_HANG_HOA: data.productTypes.length,
-        THUONG_HIEU: data.brands.length,
-        NHOM_HANG_HOA: data.productGroups.length,
-        HANG_HOA: data.products.length,
-      });
+      catalogApi
+        .getSummary()
+        .then((sum) => {
+          if (!alive) return;
+          setProductCounts({
+            DANH_MUC: sum.categoriesCount,
+            LOAI_HANG_HOA: sum.typesCount,
+            THUONG_HIEU: sum.brandsCount,
+            NHOM_HANG_HOA: sum.groupsCount,
+            HANG_HOA: sum.productsCount,
+          });
+        })
+        .catch(() => {});
     };
     refresh();
     window.addEventListener('sago-product-store-updated', refresh);
-    window.addEventListener('storage', refresh);
     return () => {
+      alive = false;
       window.removeEventListener('sago-product-store-updated', refresh);
-      window.removeEventListener('storage', refresh);
     };
   }, [isProductsCatalogPage]);
 
@@ -192,11 +198,11 @@ export default function Header() {
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold ${
+                  className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums ${
                     isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {productCounts[tab.id]}
+                  {productCounts[tab.id].toLocaleString('vi-VN')}
                 </span>
               </button>
             );

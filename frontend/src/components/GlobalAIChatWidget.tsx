@@ -114,7 +114,7 @@ function renderReadableChatContent(text: string, isUser: boolean): React.ReactNo
             key={`tbl-${i}`}
             className="my-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50/60"
           >
-            <table className="w-full text-left border-collapse text-[10.5px]">
+            <table data-no-enhance="true" className="w-full text-left border-collapse text-[10.5px]">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                   {headers.slice(0, 5).map((h, hIdx) => (
