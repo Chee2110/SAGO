@@ -1255,4 +1255,354 @@ export class CatalogService {
       return { deleted: true, receiptCode: receipt.receiptCode };
     });
   }
+
+  // ==================== ĐỐI CHIẾU BẢN VẼ VỚI TOÀN BỘ 4.798 MÃ & 22.792 BIẾN THỂ MÀU ====================
+  private normalizeTokens(raw: string): string[] {
+    const stop = new Set([
+      'của',
+      'cho',
+      'các',
+      'một',
+      'và',
+      'hoặc',
+      'the',
+      'with',
+      'for',
+      'mm',
+      'cm',
+      'kg',
+      'cây',
+      'chiếc',
+      'cái',
+      'bộ',
+      'hệ',
+      'màu',
+      'mau',
+    ]);
+    return (raw || '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\-]/gu, ' ')
+      .split(/\s+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2 && !stop.has(t))
+      .slice(0, 6);
+  }
+
+  private toSuggestion(item: any, reason: string, preferredColor?: string) {
+    const variants = (item.variants || []).map((v: any) => ({
+      id: v.id,
+      colorName: v.colorName,
+      uom: v.uom || item.primaryUom,
+      sellPrice: Number(v.sellPrice || 0),
+      costPrice: Number(v.costPrice || 0),
+      stockQty: Number(v.stockQty || 0),
+      imageUrl: v.imageUrl || '',
+    }));
+    const totalStock =
+      variants.length > 0
+        ? variants.reduce((s: number, v: any) => s + v.stockQty, 0)
+        : Number(item.totalStockQty || 0);
+    const inStockColors = variants.filter((v: any) => v.stockQty > 0);
+    const qColor = (preferredColor || '').trim().toLowerCase();
+    const matchedColor = qColor
+      ? variants.find((v: any) => v.colorName.toLowerCase().includes(qColor)) || null
+      : variants[0] || null;
+
+    return {
+      id: item.id,
+      code: item.sku,
+      name: item.name,
+      categoryName: item.productCategory?.name || item.categoryCode || '',
+      typeName: item.productType?.name || item.typeCode || '',
+      groupName: item.productGroup?.name || item.groupCode || '',
+      brandName: item.productBrand?.name || item.brandCode || '',
+      uom: matchedColor?.uom || item.primaryUom,
+      thumbnailUrl: item.thumbnailUrl || variants.find((v: any) => v.imageUrl)?.imageUrl || '',
+      sellPrice: matchedColor?.sellPrice || Number(item.unitPrice || 0),
+      costPrice: matchedColor?.costPrice || Number(item.costPrice || 0),
+      stockQty: totalStock,
+      variantCount: variants.length,
+      matchedColor: matchedColor
+        ? {
+            id: matchedColor.id,
+            colorName: matchedColor.colorName,
+            stockQty: matchedColor.stockQty,
+            sellPrice: matchedColor.sellPrice,
+          }
+        : null,
+      inStockColors: inStockColors.slice(0, 6).map((v: any) => ({
+        colorName: v.colorName,
+        stockQty: v.stockQty,
+        sellPrice: v.sellPrice,
+      })),
+      reason,
+    };
+  }
+
+  async matchDrawingItems(
+    inputItems: Array<{
+      key?: string;
+      sku?: string;
+      name?: string;
+      color?: string;
+      qty?: number;
+      brand?: string;
+    }>,
+  ) {
+    const items = Array.isArray(inputItems) ? inputItems.slice(0, 200) : [];
+    const results: any[] = [];
+
+    let exactMatched = 0;
+    let fuzzyMatched = 0;
+    let notFound = 0;
+    let enoughStock = 0;
+    let shortageLines = 0;
+    let outOfStockLines = 0;
+    let estimatedTotalSellValue = 0;
+    let estimatedTotalCostValue = 0;
+
+    const includeFull = {
+      productCategory: true,
+      productGroup: true,
+      productType: true,
+      productBrand: true,
+      variants: { orderBy: { stockQty: 'desc' as const } },
+    };
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const inp = items[idx] || {};
+      const skuRaw = (inp.sku || '').trim();
+      const nameRaw = (inp.name || '').trim();
+      const colorRaw = (inp.color || '').trim();
+      const brandRaw = (inp.brand || '').trim();
+      const requiredQty = Math.max(0, Number(inp.qty ?? 1) || 0);
+
+      let matched: any = null;
+      let matchType: 'EXACT_SKU' | 'PARTIAL_SKU' | 'NAME_MATCH' | 'NONE' = 'NONE';
+      let matchScore = 0;
+
+      // 1) Exact SKU match across all 4,798 master items
+      if (skuRaw.length >= 2) {
+        matched = await this.prisma.masterItem.findFirst({
+          where: { sku: { equals: skuRaw, mode: 'insensitive' } },
+          include: includeFull,
+        });
+        if (matched) {
+          matchType = 'EXACT_SKU';
+          matchScore = 100;
+        }
+      }
+
+      // 2) Partial SKU match
+      if (!matched && skuRaw.length >= 3) {
+        const partials = await this.prisma.masterItem.findMany({
+          where: {
+            OR: [
+              { sku: { contains: skuRaw, mode: 'insensitive' } },
+              { name: { contains: skuRaw, mode: 'insensitive' } },
+            ],
+          },
+          include: includeFull,
+          orderBy: { totalStockQty: 'desc' },
+          take: 5,
+        });
+        if (partials.length > 0) {
+          matched = partials[0];
+          matchType = 'PARTIAL_SKU';
+          matchScore = 82;
+        }
+      }
+
+      // 3) Token-based Name / Brand match across all 4,798 items
+      const tokens = this.normalizeTokens(`${nameRaw} ${skuRaw} ${brandRaw}`);
+      let tokenCandidates: any[] = [];
+      if (nameRaw.length >= 3) {
+        tokenCandidates = await this.prisma.masterItem.findMany({
+          where: { name: { contains: nameRaw, mode: 'insensitive' } },
+          include: includeFull,
+          orderBy: { totalStockQty: 'desc' },
+          take: 15,
+        });
+      }
+      if (tokenCandidates.length === 0 && tokens.length > 0) {
+        tokenCandidates = await this.prisma.masterItem.findMany({
+          where: {
+            OR: tokens.slice(0, 4).flatMap((tok) => [
+              { name: { contains: tok, mode: 'insensitive' as const } },
+              { sku: { contains: tok, mode: 'insensitive' as const } },
+            ]),
+          },
+          include: includeFull,
+          take: 80,
+        });
+      }
+
+      if (!matched && tokenCandidates.length > 0) {
+        const scored = tokenCandidates
+          .map((cand) => {
+            const hay = `${cand.sku} ${cand.name} ${cand.productBrand?.name || ''} ${cand.productGroup?.name || ''}`.toLowerCase();
+            let hits = 0;
+            for (const tok of tokens) {
+              if (hay.includes(tok)) hits++;
+            }
+            const ratio = hits / Math.max(1, tokens.length);
+            const stockBonus = Number(cand.totalStockQty || 0) > 0 ? 0.08 : 0;
+            return { cand, hits, score: ratio + stockBonus };
+          })
+          .filter((x) => x.hits >= Math.min(2, tokens.length))
+          .sort((a, b) => b.score - a.score);
+
+        if (scored.length > 0 && scored[0].score >= 0.45) {
+          matched = scored[0].cand;
+          matchType = 'NAME_MATCH';
+          matchScore = Math.min(90, Math.round(scored[0].score * 100));
+        }
+      }
+
+      // Build suggestions (in-stock alternatives)
+      const suggestions: any[] = [];
+      const seenIds = new Set<string>(matched ? [matched.id] : []);
+
+      if (matched) {
+        const altWhere: Prisma.MasterItemWhereInput = {
+          id: { not: matched.id },
+          totalStockQty: { gt: 0 },
+        };
+        if (matched.typeCode) altWhere.typeCode = matched.typeCode;
+        else if (matched.groupCode) altWhere.groupCode = matched.groupCode;
+        else if (matched.brandCode) altWhere.brandCode = matched.brandCode;
+
+        const alts = await this.prisma.masterItem.findMany({
+          where: altWhere,
+          include: includeFull,
+          orderBy: { totalStockQty: 'desc' },
+          take: 4,
+        });
+        for (const a of alts) {
+          if (seenIds.has(a.id)) continue;
+          seenIds.add(a.id);
+          suggestions.push(
+            this.toSuggestion(
+              a,
+              `Cùng ${a.typeCode === matched.typeCode ? 'loại hàng' : 'nhóm hàng'} • Còn sẵn kho`,
+              colorRaw,
+            ),
+          );
+        }
+      } else if (tokenCandidates.length > 0) {
+        const sortedAlts = tokenCandidates
+          .filter((c) => Number(c.totalStockQty || 0) > 0)
+          .map((cand) => {
+            const hay = `${cand.sku} ${cand.name}`.toLowerCase();
+            let hits = 0;
+            for (const tok of tokens) if (hay.includes(tok)) hits++;
+            return { cand, hits };
+          })
+          .sort((a, b) => b.hits - a.hits || Number(b.cand.totalStockQty) - Number(a.cand.totalStockQty))
+          .slice(0, 4);
+
+        for (const s of sortedAlts) {
+          if (seenIds.has(s.cand.id)) continue;
+          seenIds.add(s.cand.id);
+          suggestions.push(this.toSuggestion(s.cand, `Gợi ý tương tự có sẵn kho`, colorRaw));
+        }
+      }
+
+      if (!matched) {
+        notFound++;
+        results.push({
+          key: inp.key ?? String(idx),
+          inputSku: skuRaw,
+          inputName: nameRaw,
+          inputColor: colorRaw,
+          requiredQty,
+          matchType,
+          matchScore: 0,
+          stockStatus: 'NOT_FOUND',
+          shortageQty: requiredQty,
+          matchedItem: null,
+          suggestions,
+          recommendation:
+            suggestions.length > 0
+              ? `Chưa có đúng mã "${skuRaw || nameRaw}". Gợi ý ${suggestions.length} mã tương tự đang sẵn kho SAGO.`
+              : `Chưa tìm thấy mã tương đương trong 4.798 mã kho SAGO — đề xuất thêm mới hoặc đặt mua.`,
+        });
+        continue;
+      }
+
+      if (matchType === 'EXACT_SKU') exactMatched++;
+      else fuzzyMatched++;
+
+      const formatted = this.toSuggestion(matched, 'Khớp kho SAGO', colorRaw);
+      const effectiveStock = formatted.matchedColor
+        ? formatted.matchedColor.stockQty
+        : formatted.stockQty;
+      const compareStock = colorRaw ? effectiveStock : formatted.stockQty;
+
+      let stockStatus: 'ENOUGH' | 'PARTIAL' | 'OUT_OF_STOCK' = 'OUT_OF_STOCK';
+      let shortageQty = 0;
+      if (compareStock >= requiredQty && compareStock > 0) {
+        stockStatus = 'ENOUGH';
+        enoughStock++;
+      } else if (compareStock > 0) {
+        stockStatus = 'PARTIAL';
+        shortageQty = Math.max(0, requiredQty - compareStock);
+        shortageLines++;
+      } else {
+        stockStatus = 'OUT_OF_STOCK';
+        shortageQty = requiredQty;
+        outOfStockLines++;
+      }
+
+      estimatedTotalSellValue += requiredQty * formatted.sellPrice;
+      estimatedTotalCostValue += requiredQty * formatted.costPrice;
+
+      let recommendation = '';
+      if (stockStatus === 'ENOUGH') {
+        recommendation = `Đủ hàng xuất kho (${compareStock.toLocaleString('vi-VN')} ${formatted.uom} sẵn có${
+          formatted.matchedColor ? ` • màu ${formatted.matchedColor.colorName}` : ''
+        }).`;
+      } else if (stockStatus === 'PARTIAL') {
+        recommendation = `Còn ${compareStock.toLocaleString('vi-VN')} ${formatted.uom} — cần nhập bổ sung ${shortageQty.toLocaleString('vi-VN')} ${formatted.uom}${
+          suggestions.length > 0 ? ' hoặc chọn mã/màu thay thế.' : '.'
+        }`;
+      } else {
+        recommendation = `Đã hết tồn kho${
+          suggestions.length > 0
+            ? ` — gợi ý ${suggestions.length} mã thay thế đang sẵn kho.`
+            : ' — cần lập phiếu nhập bổ sung.'
+        }`;
+      }
+
+      results.push({
+        key: inp.key ?? String(idx),
+        inputSku: skuRaw,
+        inputName: nameRaw,
+        inputColor: colorRaw,
+        requiredQty,
+        matchType,
+        matchScore,
+        stockStatus,
+        shortageQty,
+        matchedItem: formatted,
+        suggestions,
+        recommendation,
+      });
+    }
+
+    return {
+      results,
+      summary: {
+        totalLines: items.length,
+        exactMatched,
+        fuzzyMatched,
+        notFound,
+        enoughStock,
+        shortageLines,
+        outOfStockLines,
+        estimatedTotalSellValue: Math.round(estimatedTotalSellValue),
+        estimatedTotalCostValue: Math.round(estimatedTotalCostValue),
+      },
+    };
+  }
 }

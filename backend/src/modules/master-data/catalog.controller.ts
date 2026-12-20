@@ -173,6 +173,23 @@ export class CatalogController {
     return this.catalogService.deleteProduct(id);
   }
 
+  @Post('match-drawing-items')
+  matchDrawingItems(
+    @Body()
+    body: {
+      items: Array<{
+        key?: string;
+        sku?: string;
+        name?: string;
+        color?: string;
+        qty?: number;
+        brand?: string;
+      }>;
+    },
+  ) {
+    return this.catalogService.matchDrawingItems(body?.items || []);
+  }
+
   // Inbound receipts (2-way sync with PostgreSQL)
   @Get('inbound-receipts')
   listInboundReceipts() {

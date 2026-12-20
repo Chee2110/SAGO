@@ -173,25 +173,33 @@ export default function DualScreenDrawingReviewPage() {
     const sec = data.processingSeconds ? `${data.processingSeconds}s` : 'BOSOL AI';
     setBosolEngineLabel(`BOSOL Vision AI: ${conf}% • ${sec}`);
 
-    let storeProducts: Awaited<ReturnType<typeof catalogApi.listProducts>>['data'] = [];
-    try {
-      const res = await catalogApi.listProducts({ limit: 100, page: 1 });
-      storeProducts = res.data || [];
-    } catch {
-      storeProducts = [];
-    }
     const rawBom = data.structured?.bomRows || [];
     const fallbackItems = data.extractedItems || [];
     const sourceRows = rawBom.length > 0 ? rawBom : fallbackItems;
 
+    let matchResults: Awaited<ReturnType<typeof catalogApi.matchDrawingItems>>['results'] = [];
+    try {
+      if (sourceRows.length > 0) {
+        const mRes = await catalogApi.matchDrawingItems(
+          sourceRows.map((row: any, idx: number) => ({
+            key: String(idx),
+            sku: row.code || row.skuMatch || '',
+            name: row.name || row.productName || '',
+            qty: Number(row.bars ?? row.orderQty ?? 1),
+            brand: row.brand || '',
+          })),
+        );
+        matchResults = mRes.results || [];
+      }
+    } catch {
+      matchResults = [];
+    }
+
     if (sourceRows.length > 0) {
       const mapped: BomPartRow[] = sourceRows.map((row: any, idx: number) => {
         const code = row.code || row.skuMatch || `SKU-${idx + 1}`;
-        const matchedProd = storeProducts.find(
-          (p) =>
-            p.code.toLowerCase() === code.toLowerCase() ||
-            p.code.toLowerCase().includes(code.toLowerCase()),
-        );
+        const m = matchResults[idx];
+        const matchedProd = m?.matchedItem;
         return {
           id: `BOSOL-${idx + 1}`,
           partNo: `POS-${String(idx + 1).padStart(2, '0')}`,
@@ -211,15 +219,22 @@ export default function DualScreenDrawingReviewPage() {
             w: 0.25,
             h: 0.26,
           },
-          warehouseStock: matchedProd
-            ? `Sẵn kho SAGO: ${matchedProd.stockQty} ${matchedProd.primaryUom}`
+          warehouseStock: m
+            ? m.recommendation
             : 'Mã Catalogue BOSOL (Cần đặt mua / sản xuất)',
-          binLocation: matchedProd?.warehouseLocation || 'Kho Catalogue chuẩn BOSOL AI',
+          binLocation:
+            m?.suggestions && m.suggestions.length > 0
+              ? `Gợi ý thay thế: ${m.suggestions.slice(0, 2).map((s) => s.code).join(', ')}`
+              : matchedProd?.brandName
+                ? `Thương hiệu: ${matchedProd.brandName}`
+                : 'Kho Catalogue chuẩn BOSOL AI',
           lastImportPrice: row.unitPricePerBar
             ? `${Number(row.unitPricePerBar).toLocaleString('vi-VN')} ₫/cây`
-            : row.unitPrice
-              ? `${Number(row.unitPrice).toLocaleString('vi-VN')} ₫`
-              : 'Theo báo giá',
+            : matchedProd?.sellPrice
+              ? `${Number(matchedProd.sellPrice).toLocaleString('vi-VN')} ₫`
+              : row.unitPrice
+                ? `${Number(row.unitPrice).toLocaleString('vi-VN')} ₫`
+                : 'Theo báo giá',
           topSuppliers: [row.brand || 'Nhà cung cấp tiêu chuẩn'],
         };
       });

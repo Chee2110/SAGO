@@ -24,9 +24,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.chat_routes import router as chat_router
+from app.api.doc_routes import router as doc_router
 
 from app.config import BASE_DIR, settings
 from app.core.ollama_client import ollama_client
@@ -72,6 +76,30 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+BOSOL_STATIC_DIR = Path(__file__).resolve().parent / "app" / "static"
+
+
+@app.middleware("http")
+async def disable_static_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.endswith((".js", ".css", ".html")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
+app.include_router(chat_router)
+app.include_router(doc_router)
+
+
+@app.get("/")
+def serve_bosol_ui():
+    return FileResponse(
+        str(BOSOL_STATIC_DIR / "index.html"),
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
 
 
 def _rewrite_img_url(url: str) -> str:
@@ -630,6 +658,8 @@ async def analyze_drawing(
         "extractedItems": extracted_items,
     }
 
+
+app.mount("/static", StaticFiles(directory=str(BOSOL_STATIC_DIR)), name="static")
 
 if __name__ == "__main__":
     import uvicorn

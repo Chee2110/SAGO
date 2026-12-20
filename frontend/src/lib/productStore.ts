@@ -204,6 +204,64 @@ export interface InboundReceipt {
   lines: InboundReceiptLine[];
 }
 
+export interface DrawingMatchCandidate {
+  id: string;
+  code: string;
+  name: string;
+  categoryName: string;
+  typeName: string;
+  groupName: string;
+  brandName: string;
+  uom: string;
+  thumbnailUrl: string;
+  sellPrice: number;
+  costPrice: number;
+  stockQty: number;
+  variantCount: number;
+  matchedColor: {
+    id: string;
+    colorName: string;
+    stockQty: number;
+    sellPrice: number;
+  } | null;
+  inStockColors: Array<{
+    colorName: string;
+    stockQty: number;
+    sellPrice: number;
+  }>;
+  reason: string;
+}
+
+export interface DrawingItemMatchResult {
+  key: string;
+  inputSku: string;
+  inputName: string;
+  inputColor: string;
+  requiredQty: number;
+  matchType: 'EXACT_SKU' | 'PARTIAL_SKU' | 'NAME_MATCH' | 'NONE';
+  matchScore: number;
+  stockStatus: 'ENOUGH' | 'PARTIAL' | 'OUT_OF_STOCK' | 'NOT_FOUND';
+  shortageQty: number;
+  matchedItem: DrawingMatchCandidate | null;
+  suggestions: DrawingMatchCandidate[];
+  recommendation: string;
+}
+
+export interface DrawingMatchResponse {
+  results: DrawingItemMatchResult[];
+  summary: {
+    totalLines: number;
+    exactMatched: number;
+    fuzzyMatched: number;
+    notFound: number;
+    enoughStock: number;
+    shortageLines: number;
+    outOfStockLines: number;
+    estimatedTotalSellValue: number;
+    estimatedTotalCostValue: number;
+  };
+}
+
 export const CATALOG_API_BASE =
   (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '') + '/catalog';
 
@@ -374,6 +432,22 @@ export const catalogApi = {
   deleteProduct: (id: string) =>
     catalogFetch<{ deleted: boolean }>(`/products/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+    }),
+
+  // Match extracted drawing items against all 4,798 SKUs & 22,792 color variants in PostgreSQL
+  matchDrawingItems: (
+    items: Array<{
+      key?: string;
+      sku?: string;
+      name?: string;
+      color?: string;
+      qty?: number;
+      brand?: string;
+    }>,
+  ) =>
+    catalogFetch<DrawingMatchResponse>('/match-drawing-items', {
+      method: 'POST',
+      body: JSON.stringify({ items }),
     }),
 
   // Inbound receipts

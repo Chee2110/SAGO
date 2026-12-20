@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bosol — Local AI Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=13">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- ================= LEFT SIDEBAR ================= -->
+        <aside class="sidebar">
+            <div class="sidebar-top">
+                <!-- Brand Logo -->
+                <div class="brand">
+                    <div class="brand-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 2.5L4 7V17L12 21.5L20 17V7L12 2.5Z" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"></path>
+                        </svg>
+                    </div>
+                    <span class="brand-name">Bosol</span>
+                </div>
+
+                <!-- Search Input -->
+                <div class="search-box">
+                    <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="historySearch" placeholder="Search (Ctrl+K)" autocomplete="off" aria-label="Tìm kiếm lịch sử">
+                    <span class="search-shortcut">⌘</span>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="nav-menu">
+                    <a href="#" class="nav-item active" data-nav="home">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z"></path>
+                        </svg>
+                        <span>Home</span>
+                    </a>
+                    <a href="#" class="nav-item" data-nav="explore">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                        </svg>
+                        <span>Explore</span>
+                    </a>
+                    <a href="#" class="nav-item" data-nav="library">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                            <path d="M4 19.5V4.5m4 15V4.5m4 15V4.5m4 15L20 5"></path>
+                        </svg>
+                        <span>Library</span>
+                        <span class="nav-badge" id="docCountBadge">0</span>
+                    </a>
+                    <a href="#" class="nav-item" data-nav="history">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span>History</span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Chat History Sections -->
+            <div class="history-container" id="historyList"></div>
+
+            <!-- User Profile Card at Bottom -->
+            <div class="sidebar-footer">
+                <div class="user-card" id="ollamaStatusCard" title="Bấm để mở cài đặt System Prompt &amp; Nhiệt độ">
+                    <div class="user-avatar">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80" alt="User Avatar">
+                        <span class="status-dot" id="statusDot"></span>
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">Admin BOSOL</div>
+                        <div class="user-email" id="ollamaStatusText">Online • qwen2.5:7b</div>
+                    </div>
+                    <svg class="user-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path>
+                    </svg>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ================= MAIN WORKSPACE ================= -->
+        <main class="main-area" id="mainArea">
+            <!-- Top Header Bar -->
+            <header class="top-bar">
+                <!-- Left: Model Selector Dropdown Pill -->
+                <div class="model-selector-wrapper">
+                    <div class="model-pill" id="modelPillBtn">
+                        <span class="model-pill-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <rect x="4" y="6" width="16" height="12" rx="4" stroke="#4F46E5" stroke-width="2"></rect>
+                                <circle cx="9" cy="12" r="1.5" fill="#4F46E5"></circle>
+                                <circle cx="15" cy="12" r="1.5" fill="#4F46E5"></circle>
+                                <path d="M12 2v4" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"></path>
+                            </svg>
+                        </span>
+                        <select id="modelSelect" class="model-select" aria-label="Chọn Model Ollama">
+                            <option value="qwen2.5:7b">qwen2.5:7b</option>
+                            <option value="qwen3.8:27b">qwen3.8:27b</option>
+                            <option value="qwen2.5vl:7b">qwen2.5vl:7b</option>
+                        </select>
+                        <svg class="dropdown-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Right Actions: Settings, + New Chat & Avatar -->
+                <div class="top-actions">
+                    <button type="button" class="btn-icon-subtle" id="openSettingsBtn" title="Cấu hình System Prompt &amp; Temperature" aria-label="Cấu hình System Prompt">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </button>
+                    <button type="button" class="btn-new-chat" id="newChatBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>New Chat</span>
+                    </button>
+                    <div class="top-avatar">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80" alt="Avatar">
+                    </div>
+                </div>
+            </header>
+
+            <!-- ================= VIEW 1: HOME / CHAT STAGE ================= -->
+            <div class="stage-wrapper" id="stageWrapper">
+                <!-- Hero Greeting (Visible when starting a brand new empty chat) -->
+                <div class="hero-section" id="heroSection">
+                    <div class="orb-container" id="orbContainer">
+                        <div class="orb-ambient-halo"></div>
+                        <video id="orbVideo" src="/static/orb_3d.mp4" loop muted playsinline hidden></video>
+                        <canvas id="orbCanvas" class="orb-canvas" width="220" height="220"></canvas>
+                    </div>
+                    <h1 class="hero-title">
+                        <span id="greetingTime">Good Morning</span>, Admin<br>
+                        How Can I <span class="accent-gradient">Assist You Today?</span>
+                    </h1>
+                </div>
+
+                <!-- Scrollable Chat Messages Area -->
+                <div class="chat-thread" id="chatThread"></div>
+
+                <!-- Floating Prompt Composer Card -->
+                <div class="composer-outer">
+                    <div class="composer-card" id="composerCard">
+                        <!-- File Attachment Preview Strip -->
+                        <div class="attachment-preview" id="attachmentPreview" hidden>
+                            <img id="attachmentThumb" class="attachment-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Preview" hidden>
+                            <span class="attachment-badge" id="attachmentName"></span>
+                            <button type="button" class="attachment-remove" id="removeAttachmentBtn" title="Gỡ file đính kèm" aria-label="Gỡ file đính kèm">×</button>
+                        </div>
+
+                        <!-- Single-Line Pill Bar (like reference image) -->
+                        <div class="composer-pill-row">
+                            <!-- Left: + Attachment Button -->
+                            <input type="file" id="fileInput" accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp" hidden>
+                            <button type="button" class="attach-plus-btn" id="attachBtn" title="Đính kèm Catalog / PDF / Word / Excel / Ảnh" aria-label="Đính kèm tài liệu">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                            </button>
+
+                            <!-- Center: Text Input -->
+                            <div class="composer-input-row">
+                                <textarea
+                                    id="promptInput"
+                                    rows="1"
+                                    placeholder="Nhập yêu cầu cho Bosol (Tra cứu mã hàng, Tối ưu cắt 6m, Bóc tách BOM, Phân tích chi phí...)"
+                                    aria-label="Nhập câu hỏi cho AI"
+                                ></textarea>
+                            </div>
+
+                            <!-- Right: 4-Level AI Selector ("Hãy suy nghĩ") + Mic + Blue Waveform/Send Circle -->
+                            <div class="composer-right-tools">
+                                <div class="level-selector-wrap" id="levelSelectorWrap">
+                                    <button type="button" class="tool-chip think-toggle-btn" id="levelToggleBtn" title="Chọn Mức độ Tư duy &amp; Tra cứu của Bosol">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54Z"></path>
+                                            <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54Z"></path>
+                                        </svg>
+                                        <span id="currentLevelLabel">Hãy suy nghĩ</span>
+                                    </button>
+
+                                    <div class="level-popover" id="levelPopover" hidden>
+                                        <div class="level-popover-header">Chọn Mức độ Tư duy AI</div>
+                                        <button type="button" class="level-option" data-mode="fast">
+                                            <span class="level-opt-title">Mức 1: Nhanh</span>
+                                            <span class="level-opt-desc">Trả lời ngắn gọn 1–2s • Top 2 RAG</span>
+                                        </button>
+                                        <button type="button" class="level-option active" data-mode="auto">
+                                            <span class="level-opt-title">Mức 2: Tiêu chuẩn (Mặc định)</span>
+                                            <span class="level-opt-desc">Tự động phân tầng dữ liệu • Top 4 RAG</span>
+                                        </button>
+                                        <button type="button" class="level-option" data-mode="research">
+                                            <span class="level-opt-title">Mức 3: Tra cứu sâu</span>
+                                            <span class="level-opt-desc">Tổng hợp rộng nhiều file • Top 8 RAG</span>
+                                        </button>
+                                        <button type="button" class="level-option" data-mode="reasoning">
+                                            <span class="level-opt-title">Mức 4: Hãy suy nghĩ (Chuyên gia)</span>
+                                            <span class="level-opt-desc">Phân tích kỹ thuật 4 bước chuyên sâu</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="button" class="mic-icon-btn" id="voiceBtn" title="Nhập bằng giọng nói" aria-label="Nhập bằng giọng nói">
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                        <line x1="12" y1="19" x2="12" y2="22"></line>
+                                        <line x1="8" y1="22" x2="16" y2="22"></line>
+                                    </svg>
+                                </button>
+
+                                <button type="button" class="send-btn" id="sendBtn" title="Gửi câu hỏi (Enter)" aria-label="Gửi câu hỏi">
+                                    <svg id="sendIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                                        <line x1="6" y1="10" x2="6" y2="14"></line>
+                                        <line x1="10" y1="6" x2="10" y2="18"></line>
+                                        <line x1="14" y1="8" x2="14" y2="16"></line>
+                                        <line x1="18" y1="10" x2="18" y2="14"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= VIEW 2: EXPLORE (PROMPT TEMPLATES) ================= -->
+            <section class="panel-view" id="exploreView" hidden>
+                <div class="panel-inner">
+                    <div class="panel-header">
+                        <h2>Explore AI Capabilities &amp; Templates</h2>
+                        <p>Chọn nhanh một tác vụ mẫu bên dưới để bắt đầu làm việc với Ollama Local</p>
+                    </div>
+                    <div class="template-grid" id="templateGrid"></div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 3: LIBRARY (DOCUMENTS & RAG) ================= -->
+            <section class="panel-view" id="libraryView" hidden>
+                <div class="panel-inner">
+                    <div class="panel-header-row">
+                        <div>
+                            <h2>Knowledge Base &amp; Document Library (RAG)</h2>
+                            <p id="libraryStatsText">Quản lý các file Catalog, PDF, Word, Excel đã nạp vào bộ nhớ Vector của AI</p>
+                        </div>
+                        <div class="panel-actions">
+                            <button type="button" class="btn-secondary" id="syncKbBtn">
+                                Đồng bộ thư mục training/knowledge_base
+                            </button>
+                            <button type="button" class="btn-primary" id="libraryUploadBtn">
+                                + Tải lên Tài liệu / Catalog
+                            </button>
+                        </div>
+                    </div>
+                    <div class="tier-filter-bar" id="tierFilterBar">
+                        <button type="button" class="tier-filter-btn active" data-tier="all">Tất cả cấp độ</button>
+                        <button type="button" class="tier-filter-btn" data-tier="catalog">Cấp 1: Catalogue &amp; Vật tư</button>
+                        <button type="button" class="tier-filter-btn" data-tier="drawing">Cấp 2: Bản vẽ &amp; Kỹ thuật</button>
+                        <button type="button" class="tier-filter-btn" data-tier="order">Cấp 3: Đơn hàng &amp; Báo giá</button>
+                    </div>
+                    <div class="doc-list-container" id="docListContainer"></div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 4: FULL HISTORY MANAGER ================= -->
+            <section class="panel-view" id="historyView" hidden>
+                <div class="panel-inner">
+                    <div class="panel-header">
+                        <h2>Conversation History</h2>
+                        <p>Toàn bộ lịch sử các phiên hội thoại đã lưu trong cơ sở dữ liệu Local</p>
+                    </div>
+                    <div class="full-history-list" id="fullHistoryList"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ================= MODAL: SYSTEM PROMPT & TEMPERATURE ================= -->
+    <div class="modal-backdrop" id="settingsModal" hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Cấu hình AI &amp; System Prompt</h3>
+                <button type="button" class="modal-close" id="closeSettingsBtn" aria-label="Đóng">×</button>
+            </div>
+            <div class="modal-body">
+                <label class="field-label" for="customSystemPrompt">
+                    System Prompt tùy chỉnh (Chỉ thị vai trò cho AI)
+                </label>
+                <textarea
+                    id="customSystemPrompt"
+                    rows="4"
+                    placeholder="Ví dụ: Bạn là kỹ sư trưởng chuyên bóc tách bản vẽ cơ khí và tra cứu catalog nhôm kính..."
+                ></textarea>
+
+                <label class="field-label" for="temperatureRange">
+                    Độ sáng tạo (Temperature): <strong id="tempValueLabel">0.2</strong>
+                </label>
+                <input type="range" id="temperatureRange" min="0" max="1" step="0.1" value="0.2">
+                <div class="range-hints">
+                    <span>0.0 (Chính xác tuyệt đối)</span>
+                    <span>0.5 (Cân bằng)</span>
+                    <span>1.0 (Sáng tạo)</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="cancelSettingsBtn">Đóng</button>
+                <button type="button" class="btn-primary" id="saveSettingsBtn">Lưu cấu hình</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: LIGHTBOX & DOCUMENT PAGE VIEWER ================= -->
+    <div class="modal-backdrop" id="previewModal" hidden>
+        <div class="modal-card preview-modal-card">
+            <div class="modal-header">
+                <h3 id="previewModalTitle">Chi tiết mặt cắt / Tài liệu</h3>
+                <button type="button" class="modal-close" id="closePreviewBtn" aria-label="Đóng">×</button>
+            </div>
+            <div class="modal-body preview-modal-body" id="previewModalBody"></div>
+            <div class="modal-footer">
+                <a href="#" target="_blank" rel="noopener" class="btn-primary" id="previewOpenRawLink" hidden>Mở / Tải file gốc</a>
+                <button type="button" class="btn-secondary" id="closePreviewFooterBtn">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=13"></script>
+</body>
+</html>

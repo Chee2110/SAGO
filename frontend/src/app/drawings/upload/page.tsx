@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { exportToCsv } from '@/lib/exportUtils';
-import { catalogApi } from '@/lib/productStore';
+import { catalogApi, DrawingItemMatchResult, DrawingMatchResponse } from '@/lib/productStore';
 import {
   ArrowRight,
   CheckCircle2,
@@ -130,6 +130,8 @@ export default function DrawingMultiPageUploadPage() {
   const [stepIndex, setStepIndex] = useState<number>(-1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<BosolAnalyzeResponse | null>(null);
+  const [matchSummary, setMatchSummary] = useState<DrawingMatchResponse['summary'] | null>(null);
+  const [bomMatchMap, setBomMatchMap] = useState<Record<string, DrawingItemMatchResult>>({});
 
   useEffect(() => {
     fetch('/api/bosol/health')
@@ -176,29 +178,50 @@ export default function DrawingMultiPageUploadPage() {
         throw new Error(data.detail || `Lỗi phân tích bản vẽ (HTTP ${res.status})`);
       }
 
-      // Đối chiếu nhanh với Kho Hàng hóa SAGO
-      let storeProducts: Awaited<ReturnType<typeof catalogApi.listProducts>>['data'] = [];
+      // Đối chiếu trực tiếp với TOÀN BỘ 4.798 mã & 22.792 biến thể màu trên PostgreSQL SAGO
+      const rawExtracted = (data.extractedItems || []) as Array<Record<string, unknown>>;
+      const rawBomRows = ((data.structured?.bomRows || []) as Array<Record<string, unknown>>);
+      const sourceForMatch = rawBomRows.length > 0 ? rawBomRows : rawExtracted;
+
+      let matchRes: DrawingMatchResponse | null = null;
       try {
-        const catalogRes = await catalogApi.listProducts({ limit: 100, page: 1 });
-        storeProducts = catalogRes.data || [];
+        if (sourceForMatch.length > 0) {
+          matchRes = await catalogApi.matchDrawingItems(
+            sourceForMatch.map((row, idx) => ({
+              key: String(idx),
+              sku: String(row.code || row.skuMatch || ''),
+              name: String(row.name || row.productName || ''),
+              color: String(row.color || ''),
+              qty: Number(row.bars ?? row.orderQty ?? 1),
+              brand: String(row.brand || ''),
+            })),
+          );
+        }
       } catch {
-        storeProducts = [];
+        matchRes = null;
       }
-      const enrichedItems = (data.extractedItems || []).map((item: Record<string, unknown>) => {
-        const sku = String(item.skuMatch || '').toLowerCase();
-        const found = storeProducts.find(
-          (p) =>
-            p.code.toLowerCase() === sku ||
-            p.code.toLowerCase().includes(sku) ||
-            (sku && p.aiAliases.some((a) => a.toLowerCase().includes(sku))),
-        );
+
+      const nextBomMap: Record<string, DrawingItemMatchResult> = {};
+      if (matchRes) {
+        matchRes.results.forEach((r) => {
+          nextBomMap[r.key] = r;
+        });
+        setMatchSummary(matchRes.summary);
+        setBomMatchMap(nextBomMap);
+      } else {
+        setMatchSummary(null);
+        setBomMatchMap({});
+      }
+
+      const enrichedItems = rawExtracted.map((item: Record<string, unknown>, idx: number) => {
+        const m = nextBomMap[String(idx)];
+        const found = m?.matchedItem;
         return {
           ...item,
           sourceType: found ? 'IN_WAREHOUSE' : 'MARKET_STANDARD',
-          sourceTypeName: found
-            ? `Có sẵn kho SAGO (Tồn: ${found.stockQty} ${found.primaryUom})`
-            : 'Mã Catalogue thị trường',
+          sourceTypeName: m ? m.recommendation : 'Mã Catalogue thị trường',
           sagoStockQty: found?.stockQty ?? 0,
+          sagoMatch: m || null,
         };
       });
 
@@ -540,6 +563,43 @@ export default function DrawingMultiPageUploadPage() {
             </div>
           )}
 
+          {/* Tổng hợp Đối chiếu Kho SAGO (4.798 mã & 22.792 biến thể màu) */}
+          {matchSummary && (
+            <div className="sago-white-surface rounded-2xl p-4 border border-teal-200 bg-gradient-to-r from-teal-50/60 via-white to-blue-50/40 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-extrabold text-sm text-teal-900 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-teal-600" />
+                  <span>Gợi ý theo Tồn kho Thực tế SAGO (Đối chiếu toàn bộ 4.798 mã / 22.792 màu)</span>
+                </div>
+                <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
+                  Dự toán theo giá kho SAGO: {matchSummary.estimatedTotalSellValue.toLocaleString('vi-VN')} ₫
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                  <div className="text-slate-500">Tổng dòng bóc tách</div>
+                  <div className="text-base font-extrabold text-slate-900">{matchSummary.totalLines}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="text-emerald-700 font-semibold">Đủ hàng xuất kho</div>
+                  <div className="text-base font-extrabold text-emerald-800">{matchSummary.enoughStock}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                  <div className="text-amber-700 font-semibold">Thiếu số lượng</div>
+                  <div className="text-base font-extrabold text-amber-800">{matchSummary.shortageLines}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+                  <div className="text-rose-700 font-semibold">Hết hàng</div>
+                  <div className="text-base font-extrabold text-rose-800">{matchSummary.outOfStockLines}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
+                  <div className="text-indigo-700 font-semibold">Chưa có đúng mã</div>
+                  <div className="text-base font-extrabold text-indigo-800">{matchSummary.notFound}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Bảng Dự trù Vật tư BOM (Phần II) */}
           {bomRows.length > 0 && (
             <div className="sago-white-surface rounded-2xl overflow-hidden border border-slate-200/80">
@@ -547,7 +607,7 @@ export default function DrawingMultiPageUploadPage() {
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-indigo-600" />
                   <h2 className="text-sm font-extrabold text-slate-900">
-                    Bảng Dự trù Vật tư BOM &amp; Đối chiếu Catalogue ({bomRows.length} mã vật tư)
+                    Bảng Dự trù Vật tư BOM &amp; Gợi ý Kho SAGO ({bomRows.length} mã vật tư)
                   </h2>
                 </div>
                 <span className="text-xs font-bold text-emerald-700">
@@ -567,10 +627,13 @@ export default function DrawingMultiPageUploadPage() {
                       <th className="p-3 text-right">Đơn trọng</th>
                       <th className="p-3 text-right">Tổng Kg</th>
                       <th className="p-3 text-right">Thành tiền (VNĐ)</th>
+                      <th className="p-3 min-w-[240px]">Tồn kho &amp; Gợi ý SAGO</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {bomRows.map((b) => (
+                    {bomRows.map((b, idx) => {
+                      const m = bomMatchMap[String(idx)];
+                      return (
                       <tr key={`${b.stt}-${b.code}`} className="hover:bg-slate-50">
                         <td className="p-3 font-bold text-slate-600">{b.stt}</td>
                         <td className="p-3">
@@ -602,8 +665,54 @@ export default function DrawingMultiPageUploadPage() {
                         <td className="p-3 text-right font-extrabold text-slate-900 whitespace-nowrap">
                           {b.amountVnd.toLocaleString('vi-VN')} ₫
                         </td>
+                        <td className="p-3 text-[11px] space-y-1">
+                          {!m ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <>
+                              <div>
+                                {m.stockStatus === 'ENOUGH' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold whitespace-nowrap">
+                                    Đủ hàng • Tồn {(m.matchedItem?.stockQty || 0).toLocaleString('vi-VN')} {m.matchedItem?.uom}
+                                  </span>
+                                )}
+                                {m.stockStatus === 'PARTIAL' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold whitespace-nowrap">
+                                    Thiếu {m.shortageQty.toLocaleString('vi-VN')} {m.matchedItem?.uom}
+                                  </span>
+                                )}
+                                {m.stockStatus === 'OUT_OF_STOCK' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold whitespace-nowrap">
+                                    Hết hàng trong kho
+                                  </span>
+                                )}
+                                {m.stockStatus === 'NOT_FOUND' && (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold whitespace-nowrap">
+                                    Chưa có đúng mã
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-slate-600 leading-snug">{m.recommendation}</div>
+                              {m.suggestions.length > 0 && (
+                                <div className="flex flex-wrap gap-1 pt-0.5">
+                                  {m.suggestions.slice(0, 3).map((s) => (
+                                    <Link
+                                      key={s.id}
+                                      href={`/products/new?edit=${encodeURIComponent(s.id)}`}
+                                      title={`${s.name} • Tồn: ${s.stockQty.toLocaleString('vi-VN')} ${s.uom} • Giá: ${s.sellPrice.toLocaleString('vi-VN')} ₫`}
+                                      className="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-mono font-bold text-[10px] whitespace-nowrap"
+                                    >
+                                      {s.code} ({s.stockQty.toLocaleString('vi-VN')})
+                                    </Link>
+                                  ))}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
