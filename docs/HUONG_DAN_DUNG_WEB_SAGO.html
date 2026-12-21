@@ -664,12 +664,12 @@
         <a class="toc-link toc-sub" href="#chat-prompts">↳ Câu hỏi mẫu Chat AI</a>
         <a class="toc-link" href="#ai-drawings">
           <span class="toc-dot" style="background:#7c3aed"></span>2. AI Đọc Bản Vẽ BOSOL
-          <span class="toc-badge">4 ảnh</span>
+          <span class="toc-badge">Mới</span>
         </a>
         <a class="toc-link toc-sub" href="#drawing-chat">↳ Chat đọc bản vẽ (/drawings)</a>
-        <a class="toc-link toc-sub" href="#drawing-upload">↳ Tải bản vẽ &amp; dò kho</a>
+        <a class="toc-link toc-sub" href="#drawing-verify">↳ RAG-VRL, YOLO &amp; Chuyển Đơn/BG</a>
         <a class="toc-link toc-sub" href="#drawing-review">↳ Duyệt bảng vật tư BOM</a>
-        <a class="toc-link toc-sub" href="#drawing-ecr">↳ Lịch sử sửa ECR / ECO</a>
+        <a class="toc-link toc-sub" href="#drawing-ecr">↳ Lịch sử sửa (ở mục SX)</a>
         <a class="toc-link" href="#control-center">
           <span class="toc-dot" style="background:#0d9488"></span>3. Trung tâm Điều hành
           <span class="toc-badge">3 ảnh</span>
@@ -797,12 +797,12 @@
               <div class="section-icon bg-blue">🤖</div>
               <div>
                 <h2>1. Hướng Dẫn Dùng Chat AI SAGO (3 Ảnh Thực Tế)</h2>
-                <div class="section-sub">Trợ lý hỏi đáp số liệu thật toàn hệ thống (/copilot) và Bong bóng Chat nổi mọi trang (Riêng phần Đọc bản vẽ AI xem chi tiết ở Mục 2 bên dưới)</div>
+                <div class="section-sub">Trợ lý hỏi đáp số liệu thật toàn hệ thống (/chat) và Bong bóng Chat nổi mọi trang — trả lời 100% tiếng Việt tự nhiên (Riêng phần Đọc bản vẽ AI xem Mục 2)</div>
               </div>
             </div>
             <div class="route-chips">
-              <a class="route-chip" href="http://localhost:3001/copilot" target="_blank" rel="noopener">/copilot</a>
               <a class="route-chip" href="http://localhost:3001/chat" target="_blank" rel="noopener">/chat</a>
+              <a class="route-chip" href="http://localhost:3001/copilot" target="_blank" rel="noopener">/copilot (dùng chung)</a>
             </div>
           </div>
 
@@ -814,7 +814,7 @@
           <!-- TAB 1A: MAIN AI CHAT -->
           <div class="tab-panel active" data-tab-panel="ai-main">
             <p class="lead">
-              Mở menu trái <strong>Trợ lý &amp; Tin nhắn → Trợ lý hỏi đáp</strong> (<code>/copilot</code>). Trợ lý chạy mô hình <strong>Ollama <code>qwen2.5:7b</code></strong> nội bộ, trò chuyện tự nhiên và <strong>tự động truy vấn 7 nhóm dữ liệu thật</strong> từ PostgreSQL + Catalogue BOSOL.
+              Mở menu trái <strong>Trợ lý &amp; Thông báo → Trợ lý AI</strong> (<code>/chat</code>). Trợ lý chạy mô hình <strong>Ollama <code>qwen2.5:7b</code></strong> nội bộ, nhớ ngữ cảnh nhiều lượt, lưu lịch sử riêng theo từng tài khoản và <strong>tự động truy vấn 7 nhóm dữ liệu thật</strong> từ PostgreSQL + Catalogue BOSOL. Toàn bộ trạng thái được hiển thị <strong>100% bằng tiếng Việt dễ hiểu</strong> (ví dụ: <em>Đang sản xuất, Chờ phê duyệt, Còn hàng</em> — không hiện mã tiếng Anh).
             </p>
 
             <!-- SCREENSHOT 1: CHAT AI HOME -->
@@ -957,26 +957,25 @@
             <div class="section-title-wrap">
               <div class="section-icon bg-violet">📐</div>
               <div>
-                <h2>2. AI Đọc Bản Vẽ &amp; Đối Chiếu Kho SAGO (BOSOL AI — 4 Ảnh Thực Tế)</h2>
-                <div class="section-sub">Trọn bộ 4 màn hình trong menu <strong>Đọc bản vẽ AI</strong>: Chat BOSOL, Tải bản vẽ &amp; dò kho, Soi bản vẽ duyệt BOM 2 màn hình và Quản lý thay đổi bản vẽ ECR/ECO</div>
+                <h2>2. AI Đọc Bản Vẽ BOSOL (Gộp 1 Trang Duy Nhất + Kiểm Chứng RAG-VRL)</h2>
+                <div class="section-sub">Menu <strong>Đọc bản vẽ AI</strong> giờ mở thẳng <strong>1 trang duy nhất (<code>/drawings</code>)</strong> — đã tích hợp kiểm chứng hình học <strong>RAG-VRL Lite</strong>, <strong>YOLOv11m-obb</strong> (máy RTX 5050) và 2 nút <strong>Chuyển thành Đơn hàng / Báo giá</strong></div>
               </div>
             </div>
             <div class="route-chips">
-              <a class="route-chip" href="http://localhost:3001/drawings" target="_blank" rel="noopener">/drawings</a>
-              <a class="route-chip" href="http://localhost:3001/drawings/upload" target="_blank" rel="noopener">/drawings/upload</a>
+              <a class="route-chip" href="http://localhost:3001/drawings" target="_blank" rel="noopener">/drawings (Trang chính)</a>
               <a class="route-chip" href="http://localhost:3001/drawings/review" target="_blank" rel="noopener">/drawings/review</a>
-              <a class="route-chip" href="http://localhost:3001/drawings/engineering-change" target="_blank" rel="noopener">/drawings/engineering-change</a>
+              <a class="route-chip" href="http://localhost:3001/drawings/engineering-change" target="_blank" rel="noopener">/drawings/engineering-change (ở mục SX)</a>
             </div>
           </div>
 
-          <div class="callout callout-info">
+          <div class="callout callout-info" id="drawing-verify">
             <div class="callout-icon">⚙️</div>
             <div>
-              <strong>Luồng hoạt động khép kín của AI Đọc Bản Vẽ:</strong>
-              <strong>(1) Tải file PDF / ảnh bản vẽ CAD</strong> vào <code>/drawings</code> hoặc <code>/drawings/upload</code> →
-              <strong>(2) BOSOL AI (Qwen2.5-VL)</strong> tự xoay ngang, cắt khung bản vẽ, đọc thông số &amp; nhận diện mặt cắt trong <strong>6.979 Catalogue</strong> →
-              <strong>(3) Tự đối chiếu kho 4.798 mã SAGO</strong> (báo Đủ / Thiếu / Gợi ý mã thay thế) →
-              <strong>(4) Kỹ thuật soi &amp; chốt BOM</strong> trên <code>/drawings/review</code> rồi bấm <strong>Đẩy sang Tạo Đơn</strong>!
+              <strong>Luồng đọc bản vẽ mới (cập nhật 21/12/2026):</strong>
+              <strong>(1) Mở thẳng <code>Đọc bản vẽ AI</code> (<code>/drawings</code>)</strong> và tải PDF hoặc ảnh bản vẽ CAD →
+              <strong>(2) Tự nhận diện CAD vs mặt cắt</strong> (máy RTX 5050 chạy thêm <strong>YOLOv11m-obb</strong> khoanh 9 vùng &amp; xuất ảnh khung kiểm tra trực quan; VPS tự tắt nhẹ không tốn RAM) →
+              <strong>(3) <code>Qwen2.5-VL</code> + Tầng <code>RAG-VRL Lite</code></strong> tự chuẩn hóa mã lỗi OCR (vd <code>C32O9 → C3209</code>), sửa ngày thừa số 0, kiểm chứng hình học cung vòm (<code>R, L_cung, W, phôi</code>) và <strong>khóa cứng số đo</strong> (gắn nhãn tiếng Việt: <em>Đã xác thực / Đã tự chuẩn hóa / Cần kiểm tra lại</em>) →
+              <strong>(4) Bấm 1 trong 2 nút ngay dưới kết quả:</strong> <strong><code>Chuyển thành Đơn hàng</code></strong> (<code>/orders/create?fromAi=1</code>) hoặc <strong><code>Chuyển thành Báo giá</code></strong> (<code>/crm/quotes/create?fromAi=1</code>) để tự điền sẵn &amp; chỉnh sửa trực tiếp từng dòng!
             </div>
           </div>
 
@@ -1009,40 +1008,20 @@
                 <div class="legend-item"><span class="legend-num">1</span><div><strong>Chọn Model Ollama:</strong> <code>qwen2.5:7b</code> (hỏi nhanh catalogue), <code>qwen2.5vl:7b</code> (đọc hình/PDF bản vẽ) hoặc <code>qwen3.8:27b</code> (phân tích kỹ thuật sâu).</div></div>
                 <div class="legend-item"><span class="legend-num">2</span><div><strong>Nút dấu <code>+</code> đính kèm bản vẽ:</strong> Chọn file <code>.pdf</code> bản vẽ CAD hoặc ảnh mặt cắt nhôm <code>.png/.jpg</code> để AI tự xoay/cắt và bóc tách bảng BOM.</div></div>
                 <div class="legend-item"><span class="legend-num">3</span><div><strong>Nút “Hãy suy nghĩ”:</strong> Chọn 4 mức tư duy từ <em>Nhanh → Tiêu chuẩn → Tra cứu sâu → Chuyên gia</em> (mức càng cao, AI kiểm tra chéo càng kỹ).</div></div>
-                <div class="legend-item"><span class="legend-num">4</span><div><strong>Trạng thái BOSOL AI Online &amp; nút “Đối chiếu Kho SAGO”:</strong> Đèn xanh báo máy chủ AI sẵn sàng; bấm nút xanh teal để sang ngay màn hình dò tồn kho.</div></div>
+                <div class="legend-item"><span class="legend-num">4</span><div><strong>Thanh trạng thái góc dưới trái:</strong> Đèn xanh báo <em>BOSOL AI Online</em>, kèm nút tải lại và nút mở toàn màn hình <em>(nút “Đối chiếu Kho SAGO” cũ đã được bỏ để giao diện gọn gàng)</em>.</div></div>
                 <div class="legend-item"><span class="legend-num">5</span><div><strong>Cột phải Home / Explore / Library / History:</strong> Mở <em>Explore</em> xem mẫu prompt kỹ thuật, <em>Library</em> tra 256 tài liệu gốc, <em>History</em> xem lại các bản vẽ đã bóc tách (tìm nhanh <code>Ctrl+K</code>).</div></div>
               </div>
             </div>
           </div>
 
-          <!-- 2.2 UPLOAD & MATCH STOCK -->
-          <h3 id="drawing-upload">2.2. Tải Bản Vẽ &amp; Tự Động Dò Kho SAGO (<code>/drawings/upload</code>)</h3>
-          <p class="lead">
-            Màn hình tối ưu cho quy trình <strong>1 kéo thả → Ra ngay bảng đối chiếu tồn kho SAGO &amp; dự toán giá</strong>, đặc biệt hữu ích khi cần báo giá nhanh cho khách từ file bản vẽ gửi qua Zalo.
-          </p>
-          <div class="shot-card">
-            <div class="shot-bar">
-              <div class="shot-dots">
-                <span class="shot-dot" style="background:#ef4444"></span>
-                <span class="shot-dot" style="background:#f59e0b"></span>
-                <span class="shot-dot" style="background:#22c55e"></span>
-              </div>
-              <div class="shot-url">http://localhost:3001/drawings/upload — Upload &amp; Đối Chiếu Kho SAGO</div>
-              <button class="shot-zoom-hint" onclick="openLightboxByEl(this)">🔍 Phóng to</button>
-            </div>
-            <div class="shot-stage" onclick="openLightboxByStage(this)">
-              <img src="screenshots/web_guide/web_05_drawings_upload.png" alt="Trang Tải Bản Vẽ & Đối Chiếu Kho SAGO" />
-              <span class="pin teal" style="left:25%; top:12%;">1</span>
-              <span class="pin teal" style="left:58%; top:28%;">2</span>
-              <span class="pin teal" style="left:58%; top:43%;">3</span>
-            </div>
-            <div class="shot-caption">
-              <div class="shot-caption-title">📸 Ảnh 2/4: Tải Bản Vẽ PDF/Ảnh &amp; Đối Chiếu Kho SAGO (<code>/drawings/upload</code>)</div>
-              <div class="legend">
-                <div class="legend-item"><span class="legend-num teal">1</span><div><strong>Nút “Mở Dual-Screen Review”:</strong> Chuyển sang màn hình soi 2 khung bản vẽ + bảng BOM để kỹ thuật duyệt chi tiết.</div></div>
-                <div class="legend-item"><span class="legend-num teal">2</span><div><strong>Vùng kéo thả file (.PDF / .PNG / .JPG):</strong> Xử lý 100% trên máy chủ nội bộ (bảo mật bản vẽ dự án, không đưa ra internet).</div></div>
-                <div class="legend-item"><span class="legend-num teal">3</span><div><strong>5 Bước bóc tách &amp; dò kho tự động:</strong> Nhận tệp → Xoay ngang 90° &amp; cắt khung 85% → Qwen2.5-VL đọc CAD → Đối chiếu 6.979 Catalogue &amp; 4.798 mã kho SAGO → Hiện <strong>5 ô KPI</strong> (<em>Đủ hàng / Thiếu SL / Hết hàng / Chưa có mã</em>) kèm <strong>gợi ý mã thay thế sẵn kho</strong> (bấm thẻ xanh mở thẳng chi tiết hàng hóa).</div></div>
-              </div>
+          <!-- 2.2 UPLOAD MERGED NOTICE -->
+          <h3 id="drawing-upload">2.2. Nút Chuyển Nhanh Sang Đơn Hàng &amp; Báo Giá <em>(Đã gộp trang <code>/drawings/upload</code>)</em></h3>
+          <div class="callout callout-info">
+            <div class="callout-icon">✨</div>
+            <div>
+              Trang tải bản vẽ riêng cũ (<code>/drawings/upload</code>) <strong>đã được gộp thẳng vào <code>/drawings</code></strong> (truy cập đường dẫn cũ sẽ tự chuyển về <code>/drawings</code>). Ngay dưới mỗi bảng vật tư BOSOL bóc tách xong giờ có sẵn <strong>2 nút nổi bật</strong>:
+              <strong>(1) Chuyển thành Đơn hàng</strong> (xanh lá → mở <code>/orders/create?fromAi=1</code>, tự điền khách hàng, ghi chú, hệ nhôm &amp; từng dòng vật tư/đơn giá) và
+              <strong>(2) Chuyển thành Báo giá</strong> (vàng cam → mở <code>/crm/quotes/create?fromAi=1</code>, tự điền bảng chỉnh sửa/thêm/xóa dòng, tính VAT &amp; lưu thẳng vào PostgreSQL).
             </div>
           </div>
 
@@ -1082,7 +1061,7 @@
           </div>
 
           <!-- 2.4 ECR / ECO -->
-          <h3 id="drawing-ecr">2.4. Lịch Sử Sửa Bản Vẽ &amp; Dừng Chuyền Khẩn ECR / ECO (<code>/drawings/engineering-change</code>)</h3>
+          <h3 id="drawing-ecr">2.4. Lịch Sử Sửa Bản Vẽ &amp; Dừng Chuyền Khẩn ECR / ECO (<code>/drawings/engineering-change</code> — đã chuyển sang <strong>Sản xuất &amp; Chất lượng</strong>)</h3>
           <p class="lead">
             Khi khách hàng thay đổi bản vẽ lúc xưởng đang gia công, màn hình này giúp kỹ thuật <strong>bắn lệnh dừng máy ngay lập tức xuống Tablet xưởng</strong> để tránh gia công nhầm phiên bản cũ gây phế phẩm.
           </p>
@@ -1350,6 +1329,15 @@
             <span class="stage" style="background:#1e3a8a;color:#ffffff;">10. Hoàn tất</span>
           </div>
 
+          <div class="callout callout-info" style="margin-top:12px;">
+            <div class="callout-icon">🔐</div>
+            <div>
+              <strong>Cập nhật mới ở luồng Duyệt đơn &amp; Tự động hóa:</strong>
+              Menu <strong>Đơn hàng → Duyệt đơn hàng</strong> (<code>/orders?status=PENDING_REVIEW</code>) lọc sẵn các đơn cần duyệt. Bạn có thể bấm nút xanh <strong>Duyệt</strong> / <strong>✕ Từ chối</strong> hoặc đổi trực tiếp ở dropdown <strong>Trạng thái</strong> ngay trên bảng (hỗ trợ <strong>Duyệt hàng loạt lưu thật PostgreSQL</strong>).
+              <strong>Phân quyền:</strong> Chỉ tài khoản <strong>Quản trị viên (<code>ADM</code>)</strong> mới duyệt/từ chối đơn chờ phê duyệt (vai trò khác bị chặn <code>403</code>).
+              <strong>3 tự động hóa:</strong> (1) Chuyển <em>Đang kiểm kho</em> tự khóa giữ tồn (<em>Hủy</em> tự trả lại, <em>Đã giao</em> tự trừ tồn); (2) Hoàn thành hết Lệnh sản xuất (<code>MO</code>) tự đẩy đơn sang <em>Đã xong xưởng</em>; (3) Nộp <code>e-POD</code> tự cập nhật <em>Đã giao hàng</em> &amp; cộng công nợ đúng 1 lần.
+            </div>
+          </div>
           <!-- SHOT 11: ORDERS LIST -->
           <div class="shot-card">
             <div class="shot-bar">
@@ -1446,14 +1434,22 @@
             <div class="section-title-wrap">
               <div class="section-icon bg-emerald">🧩</div>
               <div>
-                <h2>6. Các Trang Nghiệp Vụ Liên Kết Khác (3 Ảnh Thực Tế)</h2>
-                <div class="section-sub">Hàng hóa 4.798 mã, Tồn kho 2 đơn vị (Tấm/Cây &amp; Kg) và Quản lý Chuyến xe Giao hàng</div>
+                <h2>6. Các Trang Nghiệp Vụ Liên Kết Khác &amp; Sidebar Gọn Mới</h2>
+                <div class="section-sub">Sidebar đã rút gọn từ <strong>78 → 31</strong> trang con (giảm 60%) — không mất tính năng nào nhờ thanh <strong>Chuyển nhanh</strong> trong từng phân hệ</div>
               </div>
             </div>
             <div class="route-chips">
               <a class="route-chip" href="http://localhost:3001/products" target="_blank" rel="noopener">/products</a>
               <a class="route-chip" href="http://localhost:3001/inventory/stock" target="_blank" rel="noopener">/inventory/stock</a>
               <a class="route-chip" href="http://localhost:3001/trips" target="_blank" rel="noopener">/trips</a>
+            </div>
+          </div>
+
+          <div class="callout callout-info" style="margin-bottom:14px;">
+            <div class="callout-icon">🧭</div>
+            <div>
+              <strong>Thanh “Chuyển nhanh” mới ở đầu 8 trang cha:</strong> Tất cả các trang con ít dùng hoặc đã gộp khỏi Sidebar vẫn mở được <strong>1 chạm</strong> qua thanh nút ngang trên đầu các trang:
+              <code>/reports</code> (5 lối tắt), <code>/inventory</code> (13 lối tắt), <code>/procurement</code> (7 lối tắt), <code>/trips</code> (8 lối tắt), <code>/quality</code> (6 lối tắt), <code>/finance</code> (2 lối tắt), <code>/manufacturing</code> (9 lối tắt) và <code>/settings</code> (12 ô cài đặt + Hồ sơ cá nhân).
             </div>
           </div>
 
@@ -1560,23 +1556,23 @@
           <div class="steps" style="margin-bottom:20px;">
             <div class="step">
               <div class="step-num teal">1</div>
-              <div class="step-body"><strong>Hỏi Chat AI (<code>/copilot</code>) hoặc Tải bản vẽ (<code>/drawings/upload</code>)</strong><p>Kiểm tra tồn kho mã hàng, công nợ khách hàng hoặc bóc tách vật tư từ bản vẽ PDF của khách.</p></div>
+              <div class="step-body"><strong>Hỏi Chat AI (<code>/chat</code>) hoặc Đọc bản vẽ (<code>/drawings</code>)</strong><p>Kiểm tra tồn kho, công nợ khách hàng hoặc tải PDF/ảnh bản vẽ để AI bóc tách + kiểm chứng <code>RAG-VRL</code>.</p></div>
             </div>
             <div class="step">
               <div class="step-num teal">2</div>
-              <div class="step-body"><strong>Kiểm tra Khách hàng &amp; Lập Báo giá (<code>/crm/customers</code> → <code>/crm/quotes</code>)</strong><p>Xem khách có bị chạm trần nợ đỏ (≥90%) hay không, lập báo giá kiểm soát lãi và gửi PDF cho khách.</p></div>
+              <div class="step-body"><strong>Chuyển thẳng sang Báo giá hoặc Đơn hàng</strong><p>Bấm <strong>Chuyển thành Báo giá</strong> (<code>/crm/quotes/create</code>) hoặc <strong>Chuyển thành Đơn hàng</strong> (<code>/orders/create</code>) — dữ liệu tự điền sẵn, chỉnh sửa trực tiếp từng dòng.</p></div>
             </div>
             <div class="step">
               <div class="step-num teal">3</div>
-              <div class="step-body"><strong>Chốt Đơn hàng &amp; Duyệt (<code>/orders/create</code> → <code>/orders</code>)</strong><p>Chuyển báo giá thành đơn hoặc lập đơn mới → quản lý bấm nút xanh <strong>Duyệt</strong> ngay trên bảng danh sách đơn.</p></div>
+              <div class="step-body"><strong>Duyệt đơn hàng (<code>/orders?status=PENDING_REVIEW</code>)</strong><p>Quản trị viên (<code>ADM</code>) bấm nút xanh <strong>Duyệt</strong> ngay trên bảng hoặc đổi trạng thái trực tiếp tại cột <em>Trạng thái</em>.</p></div>
             </div>
             <div class="step">
               <div class="step-num teal">4</div>
-              <div class="step-body"><strong>Gia công, Xuất kho &amp; Điều xe (<code>/manufacturing</code> → <code>/trips</code>)</strong><p>Tách/gộp đơn nếu cần giao nhiều đợt, xếp xe đúng tải và xác nhận e-POD khi giao tới công trình.</p></div>
+              <div class="step-body"><strong>Gia công, Kho &amp; Điều xe (<code>/manufacturing</code> → <code>/trips</code>)</strong><p>Hệ thống tự giữ tồn kho khi kiểm kho, tự báo <em>Đã xong xưởng</em> khi hoàn thành lệnh SX và tự cộng công nợ khi nộp e-POD.</p></div>
             </div>
             <div class="step">
               <div class="step-num teal">5</div>
-              <div class="step-body"><strong>Theo dõi toàn cảnh tại Trung tâm Điều hành (<code>/</code> &amp; <code>/dashboard</code>)</strong><p>Giám sát tiến độ 9 phòng ban trên bản đồ 3D, kiểm tra cảnh báo nóng và xuất báo cáo cuối ngày.</p></div>
+              <div class="step-body"><strong>Theo dõi toàn cảnh tại Trung tâm Điều hành (<code>/</code> &amp; <code>/dashboard</code>)</strong><p>Giám sát tiến độ 9 phòng ban trên bản đồ 3D, kiểm tra cảnh báo nóng và mở thanh <em>Chuyển nhanh</em> ở <code>/reports</code> để xuất báo cáo cuối ngày.</p></div>
             </div>
           </div>
 
@@ -1585,8 +1581,12 @@
             <div class="ans">Dữ liệu Khách hàng, Đơn hàng và Tài chính yêu cầu phiên đăng nhập (JWT). Hãy mở <code>/auth/login</code>, đăng nhập lại rồi hỏi Chat AI — trợ lý sẽ tự tra được toàn bộ số liệu thật.</div>
           </details>
           <details>
-            <summary>Khi nào dùng Chat AI (<code>/copilot</code>) và khi nào dùng Đọc bản vẽ BOSOL (<code>/drawings</code>)?</summary>
-            <div class="ans">Dùng <strong><code>/copilot</code></strong> để hỏi số liệu kinh doanh, tồn kho, công nợ, doanh thu, đơn hàng và soạn thảo văn bản. Dùng <strong><code>/drawings</code></strong> hoặc <strong><code>/drawings/upload</code></strong> khi cần đọc bản vẽ CAD PDF, nhận diện mặt cắt nhôm và dò kho theo BOM.</div>
+            <summary>Khi nào dùng Chat AI (<code>/chat</code>) và khi nào dùng Đọc bản vẽ BOSOL (<code>/drawings</code>)?</summary>
+            <div class="ans">Dùng <strong><code>/chat</code></strong> để hỏi số liệu kinh doanh, tồn kho, công nợ, doanh thu, đơn hàng (hiển thị 100% tiếng Việt) và soạn thảo văn bản. Dùng <strong><code>/drawings</code></strong> khi cần đọc bản vẽ CAD PDF/ảnh, kiểm chứng <code>RAG-VRL</code>, nhận diện mặt cắt nhôm và bấm <strong>Chuyển thành Đơn hàng / Báo giá</strong>.</div>
+          </details>
+          <details>
+            <summary>Khi dùng online trên <code>anphuwindow.vn</code>, AI có chạy lúc tắt máy tính không?</summary>
+            <div class="ans">Web, đơn hàng, kho, bảng giá và kiểm chứng <code>RAG-VRL</code> chạy <strong>24/7 trên VPS</strong>. Riêng phần suy luận Ollama (<code>qwen2.5:7b</code> / <code>qwen2.5vl:7b</code>) hiện nối về card đồ họa <strong>RTX 5050</strong> qua tác vụ <code>SAGO-Ollama-Bridge</code> nên cần bật máy tính khi dùng AI; <code>YOLOv11m-obb</code> chỉ chạy ở máy local RTX 5050 để giữ VPS nhẹ RAM.</div>
           </details>
           <details>
             <summary>Làm sao đưa độ rộng cột bảng về mặc định nếu lỡ kéo bị lệch?</summary>
