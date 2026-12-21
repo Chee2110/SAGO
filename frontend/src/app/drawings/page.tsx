@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Boxes, ExternalLink, RefreshCw } from 'lucide-react';
 
 const BOSOL_UI_URL = process.env.NEXT_PUBLIC_BOSOL_UI_URL || 'http://localhost:8001';
 
 export default function DrawingsBosolWorkspacePage() {
+  const router = useRouter();
   const [iframeKey, setIframeKey] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);
 
@@ -19,6 +21,27 @@ export default function DrawingsBosolWorkspacePage() {
   useEffect(() => {
     checkHealth();
   }, []);
+
+  // Lắng nghe nút "Chuyển thành Đơn hàng" / "Chuyển thành Báo giá" từ bên trong giao diện BOSOL
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || data.type !== 'SAGO_CONVERT_DRAWING' || !data.payload) return;
+      try {
+        if (data.target === 'quote') {
+          localStorage.setItem('sago_ai_extracted_quote', JSON.stringify(data.payload));
+          router.push('/crm/quotes/create?fromAi=1');
+        } else {
+          localStorage.setItem('sago_ai_extracted_order', JSON.stringify(data.payload));
+          router.push('/orders/create?fromAi=1');
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [router]);
 
   return (
     <div className="relative w-full h-dvh bg-white overflow-hidden">

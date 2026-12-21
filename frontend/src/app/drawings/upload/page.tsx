@@ -242,19 +242,34 @@ export default function DrawingMultiPageUploadPage() {
     }
   };
 
-  const handlePushToOrder = () => {
-    if (!analysis) return;
-    const payload = {
+  const buildDrawingTransferPayload = () => {
+    if (!analysis) return null;
+    return {
       customerName: analysis.titleBlock?.customerName || 'Khách hàng theo bản vẽ CAD',
       poNumber: analysis.titleBlock?.poNumber || `PO-BV-${analysis.fileMd5.toUpperCase()}`,
       deliveryAddress: 'Theo địa chỉ giao hàng công trình',
       slaDeliveryDate: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
+      notes: analysis.titleBlock?.drawingName || '',
+      materialSystem: analysis.titleBlock?.material || '',
       items: analysis.extractedItems || [],
       fileName: analysis.filename,
       confidenceScore: Math.round((analysis.confidenceScore || 0.96) * 100),
+      source: 'BOSOL_AI_DRAWING',
     };
+  };
+
+  const handlePushToOrder = () => {
+    const payload = buildDrawingTransferPayload();
+    if (!payload) return;
     localStorage.setItem('sago_ai_extracted_order', JSON.stringify(payload));
     router.push('/orders/create?fromAi=1');
+  };
+
+  const handlePushToQuote = () => {
+    const payload = buildDrawingTransferPayload();
+    if (!payload) return;
+    localStorage.setItem('sago_ai_extracted_quote', JSON.stringify(payload));
+    router.push('/crm/quotes/create?fromAi=1');
   };
 
   const bomRows = analysis?.structured?.bomRows || [];
@@ -324,14 +339,24 @@ export default function DrawingMultiPageUploadPage() {
           )}
 
           {analysis && (
-            <button
-              type="button"
-              onClick={handlePushToOrder}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>Đẩy sang Tạo Đơn hàng</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handlePushToOrder}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>Chuyển thành Đơn hàng</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePushToQuote}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <FileText className="w-4 h-4" />
+                <span>Chuyển thành Báo giá</span>
+              </button>
+            </>
           )}
 
           <Link

@@ -254,6 +254,8 @@ export default function CreateOrderCpqWorkspacePage() {
   const [submitting, setSubmitting] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [aiBanner, setAiBanner] = useState<string | null>(null);
+  const [pendingCustomerName, setPendingCustomerName] = useState<string>('');
 
   const triggerToast = (msg: string) => {
     setToastMsg(msg);
@@ -292,11 +294,19 @@ export default function CreateOrderCpqWorkspacePage() {
       if (parsed?.poNumber) setPoNumber(String(parsed.poNumber));
       if (parsed?.deliveryAddress) setDeliveryAddress(String(parsed.deliveryAddress));
       if (parsed?.slaDeliveryDate) setSlaDeliveryDate(String(parsed.slaDeliveryDate));
+      if (parsed?.notes) setNotes(String(parsed.notes));
+      if (parsed?.materialSystem) setProjectName(String(parsed.materialSystem));
+      if (parsed?.customerName) {
+        setPendingCustomerName(String(parsed.customerName));
+        setContactPerson(String(parsed.customerName));
+      }
       if (Array.isArray(parsed?.items) && parsed.items.length > 0) {
         setItems(
           parsed.items.map((it: Record<string, unknown>, idx: number) => {
             const qty = Number(it.quantity ?? it.orderQty ?? 1) || 1;
-            const price = Number(it.unitPrice ?? 0) || 0;
+            const total = Number(it.lineTotal ?? 0) || 0;
+            const rawPrice = Number(it.unitPrice ?? 0) || 0;
+            const price = rawPrice > 0 ? rawPrice : qty > 0 && total > 0 ? Math.round(total / qty) : 0;
             return {
               id: `AI-${Date.now()}-${idx}`,
               itemType: 'CATALOG' as const,
@@ -307,13 +317,13 @@ export default function CreateOrderCpqWorkspacePage() {
               orderQty: qty,
               unitPrice: price,
               discountPercent: 0,
-              lineTotal: qty * price,
-              lineDeliveryDate: parsed.slaDeliveryDate || slaDeliveryDate,
+              lineTotal: Math.round(qty * price),
+              lineDeliveryDate: String(parsed.slaDeliveryDate || slaDeliveryDate),
               techSpec: {
                 drawingCode: String(parsed.poNumber ?? 'BV-AI'),
                 revision: 'Rev.01',
                 attachedFile: String(parsed.fileName ?? ''),
-                materialGrade: '',
+                materialGrade: String(parsed.materialSystem ?? ''),
                 lengthMm: 0,
                 widthMm: 0,
                 heightMm: 0,
@@ -323,13 +333,15 @@ export default function CreateOrderCpqWorkspacePage() {
                 surfaceFinish: String(it.color ?? ''),
                 tolerance: '±0.5 mm',
                 qcRequirement: '',
-                engineeringNote: '',
-                hasBending: false,
+                engineeringNote: String(parsed.notes ?? ''),
+                hasBending: String(it.skuMatch ?? '').startsWith('NC-UON'),
               },
             };
           }),
         );
-        triggerToast(`Đã nạp ${parsed.items.length} dòng vật tư từ trợ lý AI.`);
+        const info = `Đã tự động điền ${parsed.items.length} hạng mục từ bản vẽ AI${parsed.customerName ? ` (KH: ${parsed.customerName})` : ''} — bạn có thể chỉnh sửa trước khi tạo đơn.`;
+        setAiBanner(info);
+        triggerToast(info);
       }
       localStorage.removeItem('sago_ai_extracted_order');
     } catch {
@@ -337,6 +349,17 @@ export default function CreateOrderCpqWorkspacePage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tự động khớp khách hàng thật trong PostgreSQL theo tên đọc từ bản vẽ
+  useEffect(() => {
+    if (!pendingCustomerName || customers.length === 0) return;
+    const norm = pendingCustomerName.toLowerCase().trim();
+    const matched = customers.find((c) => c.name.toLowerCase().includes(norm) || norm.includes(c.name.toLowerCase()));
+    if (matched) {
+      setSelectedCustomerId(matched.id);
+      if (matched.address) setDeliveryAddress(matched.address);
+    }
+  }, [pendingCustomerName, customers]);
 
   const applyTestCase = (tc: 'CASE_1_ALU' | 'CASE_2_STEEL') => {
     setActiveTestCase(tc);
@@ -575,6 +598,22 @@ export default function CreateOrderCpqWorkspacePage() {
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 text-xs font-medium max-w-md">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMsg}</span>
+        </div>
+      )}
+
+      {aiBanner && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{aiBanner}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setAiBanner(null)}
+            className="p-1 text-emerald-700 hover:bg-emerald-100 rounded-lg cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

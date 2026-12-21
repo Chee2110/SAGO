@@ -821,6 +821,49 @@ html, body {
     color: var(--accent-primary);
 }
 
+.drawing-convert-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.drawing-convert-bar:empty {
+    display: none;
+}
+
+.convert-bar-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.convert-bar-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.15s, filter 0.15s;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.convert-bar-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+}
+
+.convert-bar-btn.convert-order {
+    background: linear-gradient(135deg, #059669, #047857);
+}
+
+.convert-bar-btn.convert-quote {
+    background: linear-gradient(135deg, #d97706, #b45309);
+}
+
 /* ============================================================
    FLOATING PROMPT COMPOSER CARD & DISCLAIMER
    ============================================================ */

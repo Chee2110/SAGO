@@ -488,6 +488,13 @@ function appendMessageBubble(role, content, citations = []) {
     wrap.appendChild(citationsContainer);
     renderCitationsInto(citationsContainer, citations);
 
+    const convertBar = document.createElement("div");
+    convertBar.className = "drawing-convert-bar";
+    if (role === "assistant") {
+        wrap.appendChild(convertBar);
+        renderDrawingConvertBar(convertBar, content);
+    }
+
     if (role === "assistant") {
         const footer = document.createElement("div");
         footer.className = "msg-footer-actions";
@@ -533,7 +540,126 @@ function appendMessageBubble(role, content, citations = []) {
 
     chatThread.appendChild(row);
     scrollToBottom();
-    return { bubble, citationsContainer };
+    return { bubble, citationsContainer, convertBar };
+}
+
+function parseMoneyNumber(txt) {
+    const cleaned = String(txt || "").replace(/[^\d.,]/g, "").replace(/,/g, "");
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : 0;
+}
+
+function extractDrawingDraftFromMarkdown(rawText) {
+    const text = String(rawText || "");
+    if (!text.includes("|") || !/Mã hàng|Hạng mục/i.test(text)) return null;
+    if (!/Vật tư BOM|Nhân công uốn|TỔNG THANH TOÁN|Đơn giá/i.test(text)) return null;
+
+    const getField = (re) => {
+        const m = text.match(re);
+        return m ? m[1].replace(/\*+/g, "").trim() : "";
+    };
+    const customerName = getField(/\*\*KH:\*\*\s*([^|\n]+)/i) || "Khách hàng theo bản vẽ";
+    const materialSystem = getField(/\*\*Hệ:\*\*\s*([^|\n]+)/i);
+    const drawingDate = getField(/\*\*Ngày:\*\*\s*([^|\n]+)/i);
+    const note = getField(/\*\*Ghi chú:\*\*\s*([^|\n]+)/i);
+
+    const lines = text.split(/\r?\n/);
+    const items = [];
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("|")) continue;
+        const cells = trimmed.split("|").slice(1, -1).map((c) => c.trim());
+        if (cells.length < 9) continue;
+        const stt = cells[0].replace(/\*+/g, "").trim();
+        if (!/^\d+$/.test(stt)) continue;
+
+        const code = cells[2].replace(/\*+/g, "").trim();
+        const name = cells[3].replace(/\*+/g, "").trim();
+        const uom = cells[4].replace(/\*+/g, "").trim() || "Cái";
+        const qty = parseFloat(cells[5].replace(/[^\d.]/g, "")) || 1;
+        const dims = cells[6].replace(/\*+/g, "").trim();
+        const rawUnitPrice = parseMoneyNumber(cells[7]);
+        const lineTotal = parseMoneyNumber(cells[8]);
+        const effectiveUnitPrice =
+            lineTotal > 0 && qty > 0 ? Math.round(lineTotal / qty) : Math.round(rawUnitPrice);
+
+        if (!name) continue;
+        items.push({
+            skuMatch: code || `BV-${items.length + 1}`,
+            itemCode: code || `BV-${items.length + 1}`,
+            productName: name,
+            itemName: name,
+            uom,
+            unit: uom,
+            orderQty: qty,
+            quantity: qty,
+            dimensions: dims,
+            unitPrice: effectiveUnitPrice,
+            lineTotal: lineTotal || Math.round(qty * effectiveUnitPrice),
+            color: materialSystem || "",
+        });
+    }
+
+    if (items.length === 0) return null;
+    return {
+        customerName: customerName === "Theo bản vẽ" ? "" : customerName,
+        materialSystem,
+        poNumber: `BV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`,
+        notes: [
+            materialSystem ? `Hệ nhôm: ${materialSystem}` : "",
+            drawingDate && drawingDate !== "—" ? `Ngày bản vẽ: ${drawingDate}` : "",
+            note ? `Ghi chú: ${note}` : "",
+        ]
+            .filter(Boolean)
+            .join(" • "),
+        deliveryAddress: "",
+        slaDeliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+        items,
+        source: "BOSOL_AI_DRAWING",
+    };
+}
+
+function renderDrawingConvertBar(container, rawText) {
+    if (!container) return;
+    container.innerHTML = "";
+    const draft = extractDrawingDraftFromMarkdown(rawText);
+    if (!draft) return;
+
+    const sendConvert = (target) => {
+        const msg = { type: "SAGO_CONVERT_DRAWING", target, payload: draft };
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage(msg, "*");
+        } else {
+            const key = target === "quote" ? "sago_ai_extracted_quote" : "sago_ai_extracted_order";
+            try {
+                localStorage.setItem(key, JSON.stringify(draft));
+            } catch {}
+            window.open(
+                target === "quote" ? "/crm/quotes/create?fromAi=1" : "/orders/create?fromAi=1",
+                "_blank"
+            );
+        }
+    };
+
+    const label = document.createElement("span");
+    label.className = "convert-bar-label";
+    label.textContent = `Đã tách ${draft.items.length} hạng mục:`;
+
+    const orderBtn = document.createElement("button");
+    orderBtn.type = "button";
+    orderBtn.className = "convert-bar-btn convert-order";
+    orderBtn.textContent = "Chuyển thành Đơn hàng";
+    orderBtn.addEventListener("click", () => sendConvert("order"));
+
+    const quoteBtn = document.createElement("button");
+    quoteBtn.type = "button";
+    quoteBtn.className = "convert-bar-btn convert-quote";
+    quoteBtn.textContent = "Chuyển thành Báo giá";
+    quoteBtn.addEventListener("click", () => sendConvert("quote"));
+
+    container.appendChild(label);
+    container.appendChild(orderBtn);
+    container.appendChild(quoteBtn);
 }
 
 function renderCitationsInto(container, citations) {
@@ -693,7 +819,7 @@ async function sendMessage(overridePrompt = null, isRegenerate = false) {
         appendMessageBubble("user", displayUserMsg);
     }
 
-    const { bubble: aiBubble, citationsContainer } = appendMessageBubble("assistant", "Đang suy nghĩ...");
+    const { bubble: aiBubble, citationsContainer, convertBar } = appendMessageBubble("assistant", "Đang suy nghĩ...");
     let aiAccumulated = "";
 
     abortController = new AbortController();
@@ -767,6 +893,9 @@ async function sendMessage(overridePrompt = null, isRegenerate = false) {
     } finally {
         setGeneratingState(false);
         abortController = null;
+        if (convertBar && aiAccumulated) {
+            renderDrawingConvertBar(convertBar, aiAccumulated);
+        }
         await fetchSessions(historySearch.value);
         promptInput.focus();
     }
