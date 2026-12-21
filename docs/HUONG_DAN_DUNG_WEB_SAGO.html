@@ -1785,7 +1785,15 @@
     );
     observedIds.forEach((el) => observer.observe(el));
 
-    // 7. Embed mode inside SAGO web (/guide?embed=1)
+    // 7. Embed mode & dynamic production domain inside SAGO web (/guide?embed=1)
+    if (window.location.protocol.startsWith('http') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      const origin = window.location.origin;
+      document.querySelectorAll('.sidebar-box code, .shot-url').forEach((el) => {
+        if (el.textContent && el.textContent.includes('http://localhost:3001')) {
+          el.textContent = el.textContent.replaceAll('http://localhost:3001', origin);
+        }
+      });
+    }
     if (new URLSearchParams(window.location.search).get('embed') === '1') {
       const openWebBtn = document.querySelector('.topbar-actions a.btn-primary');
       if (openWebBtn) openWebBtn.style.display = 'none';
