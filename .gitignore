@@ -64,6 +64,8 @@ ios/Flutter/Generated.framework/
 
 # BOSOL Drawing Engine local binary caches, training datasets & runtime uploads
 bosol-drawing-engine/data/uploads/
+bosol-drawing-engine/models/*.pt
+*.pt
 bosol-drawing-engine/app/static/catalog_images/
 bosol-drawing-engine/data/*.db-wal
 bosol-drawing-engine/data/*.db-shm

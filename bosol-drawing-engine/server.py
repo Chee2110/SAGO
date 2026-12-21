@@ -42,6 +42,12 @@ from app.multimodal.drawing_preprocessor import (
 from app.multimodal.ocr_engine import extract_text_from_image
 from app.multimodal.vision_extractor import encode_image_base64
 from app.multimodal.visual_matcher import match_profile_by_image
+from app.multimodal.yolo_obb_plugin import (
+    OVERLAY_DIR as OBB_OVERLAY_DIR,
+    detect_drawing_regions_obb,
+    get_yolo_obb_status,
+)
+from app.rag.arch_verifier import apply_safe_repairs_to_specs, verify_drawing_specs
 from app.rag.reranker import detect_requested_brands
 from app.rag.technical_matcher import (
     evaluate_image_technical_evidence,
@@ -117,6 +123,8 @@ def _compute_structured_order_data(
 ) -> dict[str, Any]:
     """Tính toán cùng bộ công thức Python của BOSOL AI nhưng trả về JSON có cấu trúc cho bảng BOM SAGO."""
     specs = parse_extracted_drawing_specs(vlm_drawing_text)
+    verification = verify_drawing_specs(specs, raw_text=vlm_drawing_text)
+    specs = apply_safe_repairs_to_specs(specs, verification)
 
     brand_query = specs["nhom"]
     req_brands = [b[0] for b in detect_requested_brands(brand_query)]
@@ -410,6 +418,31 @@ def drawing_health():
         "catalogProductsCount": catalog_count,
         "pairedSamplesCount": pair_count,
         "visualSignaturesCount": _CACHED_SIG_COUNT,
+        "ragVerifierEnabled": True,
+        "yoloObb": get_yolo_obb_status(),
+    }
+
+
+@app.get("/api/drawing/obb-overlay/{filename}")
+def serve_obb_overlay(filename: str):
+    safe_name = Path(filename).name
+    target = OBB_OVERLAY_DIR / safe_name
+    if not target.exists():
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy ảnh khung OBB: {safe_name}")
+    return FileResponse(str(target), media_type="image/png")
+
+
+@app.post("/api/drawing/verify")
+def verify_extracted_text(payload: dict[str, Any]):
+    """Kiểm chứng trực tiếp nội dung bóc tách bản vẽ bằng tầng RAG-VRL Lite (thuần CPU)."""
+    raw_text = str(payload.get("text") or payload.get("vlmRawText") or "")
+    specs = payload.get("specs") if isinstance(payload.get("specs"), dict) else parse_extracted_drawing_specs(raw_text)
+    verification = verify_drawing_specs(specs, raw_text=raw_text)
+    repaired_specs = apply_safe_repairs_to_specs(specs, verification)
+    return {
+        "status": "SUCCESS",
+        "verification": verification,
+        "repairedSpecs": repaired_specs,
     }
 
 
@@ -575,13 +608,46 @@ async def analyze_drawing(
             detail=f"BOSOL Vision AI ({settings.OLLAMA_VISION_MODEL}) chưa sẵn sàng: {vlm_text}",
         )
 
-    # Bước 4, 5 & 6: Tra 6.979 mã Catalogue + Tính toán Python BOM/Nhân công uốn/+GC/VAT
+    # Bước 4, 5 & 6: Kiểm chứng RAG-VRL (Module A) + Nhận diện vùng OBB (Module B nếu khả dụng)
+    # + Tra 6.979 mã Catalogue + Tính toán Python BOM/Nhân công uốn/+GC/VAT
+    obb_result: dict[str, Any] = {
+        "enabled": False,
+        "mode": "skipped",
+        "regionCount": 0,
+        "regions": [],
+        "regionSummaryVi": {},
+        "overlayUrl": "",
+        "latencyMs": 0.0,
+    }
+    obb_input_path: Path | None = None
+    if is_image:
+        obb_input_path = dest_path
+    elif page_images:
+        cand_name = Path(page_images[0]).name
+        cand_path = STATIC_IMG_DIR / cand_name
+        if cand_path.exists():
+            obb_input_path = cand_path
+    if obb_input_path is not None:
+        obb_result = detect_drawing_regions_obb(obb_input_path, file_md5=file_md5)
+
+    parsed_for_verify = parse_extracted_drawing_specs(vlm_text)
+    verification = verify_drawing_specs(parsed_for_verify, raw_text=vlm_text)
+
     report_markdown = build_complete_product_and_order_sheet(
         vlm_drawing_text=vlm_text,
         file_md5=file_md5,
         filename=safe_filename,
         image_urls=page_images,
     )
+    if obb_result.get("enabled") and obb_result.get("regionCount", 0) > 0:
+        summary_parts = [f"{k}: {v}" for k, v in (obb_result.get("regionSummaryVi") or {}).items()]
+        report_markdown += (
+            f"\n\n**Nhận diện vùng bản vẽ (YOLOv11m-obb):** Phát hiện **{obb_result['regionCount']}** vùng kỹ thuật "
+            f"({', '.join(summary_parts)})"
+        )
+        if obb_result.get("overlayUrl"):
+            report_markdown += f"\n\n![Khung nhận diện vùng bản vẽ]({obb_result['overlayUrl']})"
+
     structured = _compute_structured_order_data(
         vlm_drawing_text=vlm_text,
         file_md5=file_md5,
@@ -655,6 +721,8 @@ async def analyze_drawing(
             "poNumber": f"PO-BV-{file_md5.upper()[:6]}",
         },
         "structured": structured,
+        "verification": verification,
+        "obbDetection": obb_result,
         "extractedItems": extracted_items,
     }
 

@@ -18,6 +18,7 @@ from app.db.database import get_connection
 from app.multimodal.vision_extractor import analyze_image_with_vlm
 from app.rag.reranker import detect_requested_brands
 from app.rag.technical_matcher import normalize_code_strict, search_structured_products
+from app.rag.arch_verifier import apply_safe_repairs_to_specs, verify_drawing_specs
 
 
 CAD_DRAWING_VLM_PROMPT = (
@@ -270,6 +271,8 @@ def build_complete_product_and_order_sheet(
          Phần II: Dự trù vật tư nhôm BOM, Phần III: Gia công cắt ghép hoàn thiện + Thuế VAT).
     """
     specs = parse_extracted_drawing_specs(vlm_drawing_text)
+    verification = verify_drawing_specs(specs, raw_text=vlm_drawing_text)
+    specs = apply_safe_repairs_to_specs(specs, verification)
 
     # 1. Kiểm tra khớp trực tiếp MD5 hoặc tên file trong bảng drawing_order_pairs
     exact_pair: dict[str, Any] | None = None
@@ -576,5 +579,8 @@ def build_complete_product_and_order_sheet(
             f"| | | | **TỔNG THANH TOÁN** | | | | | **{grand_total_vnd:,.0f} ₫** | |",
         ]
     )
+
+    if verification.get("reportMarkdownSection"):
+        out.append(verification["reportMarkdownSection"])
 
     return "\n".join(out)
