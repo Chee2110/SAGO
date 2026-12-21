@@ -17,6 +17,7 @@ import {
   Factory,
   Wallet,
   Settings,
+  BookOpen,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -262,18 +263,13 @@ const MENU_GROUPS: MenuGroup[] = [
           borderSoft: '#C7D2FE',
           glow: 'rgba(99, 102, 241, 0.22)',
         },
-        subItems: [
-          { label: 'Chat đọc bản vẽ BOSOL', href: '/drawings' },
-          { label: 'Tải bản vẽ & dò kho', href: '/drawings/upload' },
-          { label: 'Duyệt bảng vật tư', href: '/drawings/review' },
-          { label: 'Lịch sử sửa bản vẽ', href: '/drawings/engineering-change' },
-        ],
+        subItems: [],
       },
       {
         id: 'production',
         label: 'Sản xuất & Chất lượng',
         href: '/manufacturing',
-        matchPaths: ['/manufacturing', '/planning', '/shopfloor', '/quality', '/maintenance'],
+        matchPaths: ['/manufacturing', '/planning', '/shopfloor', '/quality', '/maintenance', '/drawings/engineering-change'],
         icon: Factory,
         theme: {
           accent: '#059669',
@@ -288,6 +284,7 @@ const MENU_GROUPS: MenuGroup[] = [
           { label: 'Các bước gia công', href: '/manufacturing/routing' },
           { label: 'Kế hoạch sản xuất', href: '/planning' },
           { label: 'Màn hình thợ làm việc', href: '/shopfloor/terminal' },
+          { label: 'Lịch sử sửa bản vẽ', href: '/drawings/engineering-change' },
           { label: 'Kiểm tra chất lượng', href: '/quality' },
           { label: 'Giấy chứng nhận chất lượng', href: '/quality/co-cq' },
           { label: 'Hàng lỗi', href: '/quality/defects' },
@@ -346,12 +343,27 @@ const MENU_GROUPS: MenuGroup[] = [
           { label: 'Hồ sơ của tôi', href: '/profile' },
         ],
       },
+      {
+        id: 'guide',
+        label: 'Hướng dẫn sử dụng',
+        href: '/guide',
+        matchPaths: ['/guide'],
+        icon: BookOpen,
+        theme: {
+          accent: '#0D9488',
+          bgSoft: '#F0FDFA',
+          borderSoft: '#99F6E4',
+          glow: 'rgba(13, 148, 136, 0.22)',
+        },
+        subItems: [],
+      },
     ],
   },
 ];
 
 function findActiveItemId(pathname: string | null): string | null {
   if (!pathname) return null;
+  if (pathname.startsWith('/drawings/engineering-change')) return 'production';
   for (const group of MENU_GROUPS) {
     for (const item of group.items) {
       const matched = item.matchPaths.some(
@@ -453,6 +465,9 @@ export default function Sidebar() {
   }
 
   const isItemActive = (item: MenuItem) => {
+    if (pathname?.startsWith('/drawings/engineering-change')) {
+      return item.id === 'production';
+    }
     return item.matchPaths.some(
       (p) => pathname === p || (p !== '/' && pathname?.startsWith(p + '/')),
     );
