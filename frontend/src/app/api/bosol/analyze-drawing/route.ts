@@ -4,7 +4,9 @@ const BOSOL_ENGINE_URL = process.env.BOSOL_DRAWING_ENGINE_URL || 'http://localho
 
 function rewriteStaticUrls(obj: unknown): unknown {
   if (typeof obj === 'string') {
-    return obj.replaceAll('/static/catalog_images/', '/api/bosol/image/');
+    return obj
+      .replaceAll('/static/catalog_images/', '/api/bosol/image/')
+      .replaceAll('/api/drawing/obb-overlay/', '/api/bosol/obb-overlay/');
   }
   if (Array.isArray(obj)) {
     return obj.map(rewriteStaticUrls);

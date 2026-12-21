@@ -260,6 +260,30 @@ def chat_stream_endpoint(req: ChatStreamRequest):
                 and not ln.startswith("BẮT BUỘC TRÌNH BÀY")
             ]
             cad_direct_report = "\n".join(clean_lines).strip()
+
+            # Chạy thêm plugin YOLOv11m-obb nếu khả dụng (máy RTX 5050); VPS tự bỏ qua 0ms
+            try:
+                from app.multimodal.drawing_preprocessor import STATIC_IMG_DIR
+                from app.multimodal.yolo_obb_plugin import detect_drawing_regions_obb
+
+                obb_target = None
+                if up_path and up_path.exists() and up_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                    obb_target = up_path
+                elif all_img_urls:
+                    cand = STATIC_IMG_DIR / Path(all_img_urls[0]).name
+                    if cand.exists():
+                        obb_target = cand
+                if obb_target is not None:
+                    obb_res = detect_drawing_regions_obb(obb_target, file_md5=f_md5 or "chat")
+                    if obb_res.get("enabled") and obb_res.get("regionCount", 0) > 0:
+                        sp = [f"{k}: {v}" for k, v in (obb_res.get("regionSummaryVi") or {}).items()]
+                        cad_direct_report += (
+                            f"\n\n**Nhận diện vùng bản vẽ (YOLOv11m-obb):** Phát hiện **{obb_res['regionCount']}** vùng kỹ thuật ({', '.join(sp)})"
+                        )
+                        if obb_res.get("overlayUrl"):
+                            cad_direct_report += f"\n\n![Khung nhận diện vùng bản vẽ]({obb_res['overlayUrl']})"
+            except Exception:
+                pass
         else:
             # Nếu là ảnh chụp mặt cắt thanh nhôm: Chạy OCR + Vision AI + Đối chiếu thông số 3 mức (Confidence Gate)
             is_already_high = "MỨC ĐỘ BẰNG CHỨNG: HIGH" in att_ctx

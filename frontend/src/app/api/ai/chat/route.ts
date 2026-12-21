@@ -748,7 +748,9 @@ export async function POST(req: NextRequest) {
         const raw = await bosolRes.json();
         const rewrite = (s: unknown) =>
           typeof s === 'string'
-            ? s.replaceAll('/static/catalog_images/', '/api/bosol/image/')
+            ? s
+                .replaceAll('/static/catalog_images/', '/api/bosol/image/')
+                .replaceAll('/api/drawing/obb-overlay/', '/api/bosol/obb-overlay/')
             : s;
         return {
           status: 'SUCCESS',

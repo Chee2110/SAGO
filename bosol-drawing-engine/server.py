@@ -469,6 +469,65 @@ def serve_catalog_image(filename: str):
     raise HTTPException(status_code=404, detail=f"Không tìm thấy ảnh: {safe_name}")
 
 
+def _is_cad_like_image(image_path: Path, ocr_text: str = "") -> bool:
+    """Phân biệt ảnh bản vẽ CAD đầy đủ (khổ lớn/ngang/có ghi chú cửa vòm) với ảnh mặt cắt đơn lẻ."""
+    txt = (ocr_text or "").lower()
+    cad_hints = (
+        "kh:", "sl:", "lốc vòm", "bản vẽ", "khách hàng", "người phụ trách",
+        "yêu cầu", "ngày", "công ty", "mở quay", "cửa đi", "vách",
+    )
+    if any(h in txt for h in cad_hints) or re.search(r"\br\s*\d{3,4}\b", txt):
+        return True
+    try:
+        from PIL import Image
+
+        with Image.open(image_path) as im:
+            w, h = im.size
+        if max(w, h) >= 1000:
+            return True
+        if h > 0 and (w / h) >= 1.25:
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _format_profile_match_markdown_vi(
+    visual_matches: list[dict[str, Any]],
+    confidence_tier: str = "",
+) -> str:
+    tier_map = {
+        "HIGH": "Cao",
+        "MEDIUM": "Trung bình",
+        "LOW": "Thấp",
+    }
+    tier_vi = tier_map.get(str(confidence_tier or "").upper(), "Tham khảo")
+    lines = [
+        f"**Kết quả đối chiếu ảnh mặt cắt (Độ tin cậy: {tier_vi})**",
+        "",
+        "| Độ khớp | Ảnh mặt cắt | Mã hàng | Thương hiệu | Tên sản phẩm | Kích thước (mm) | Tỉ trọng (kg/m) |",
+        "| :---: | :---: | :--- | :--- | :--- | :---: | :---: |",
+    ]
+    for vm in visual_matches[:5]:
+        raw_sim = float(vm.get("similarity", 0) or 0)
+        sim_pct = round(raw_sim if raw_sim > 1.0 else raw_sim * 100.0, 1)
+        img_url = vm.get("img_url") or vm.get("image_url") or ""
+        img_md = f"![{vm.get('code', '')}]({img_url})" if img_url else "—"
+        wt = vm.get("weight") or vm.get("weight_kg_m")
+        wt_txt = f"{float(wt):.3f}" if wt else "—"
+        dims = vm.get("dimensions") or vm.get("dimensions_raw") or "—"
+        lines.append(
+            f"| {sim_pct}% | {img_md} | **{vm.get('code', '')}** | {vm.get('brand', '')} | "
+            f"{vm.get('name', '')} | {dims} | {wt_txt} |"
+        )
+    lines.append("")
+    lines.append(
+        "*Ghi chú: Nhiều hãng nhôm có biên dạng gần giống nhau — vui lòng xác nhận hãng nhôm "
+        "hoặc kích thước phủ bì (Rộng × Cao × Dày) trước khi chốt mã cuối cùng.*"
+    )
+    return "\n".join(lines)
+
+
 @app.post("/api/drawing/analyze")
 async def analyze_drawing(
     file: UploadFile = File(...),
@@ -523,26 +582,38 @@ async def analyze_drawing(
         if ev.get("confidence_score"):
             confidence_score = round(float(ev["confidence_score"]) / 100.0, 3)
 
-    # Nếu là chế độ chỉ nhận diện ảnh mặt cắt và độ khớp Visual Matcher rất cao (>85%)
-    top_sim = float(visual_matches[0]["similarity"]) if visual_matches else 0.0
-    is_profile_only = is_image and (mode == "profile_image" or (mode == "auto" and top_sim >= 0.85 and not is_cad))
+    # Nếu là chế độ chỉ nhận diện ảnh mặt cắt và không phải ảnh bản vẽ CAD đầy đủ
+    raw_top_sim = float(visual_matches[0]["similarity"]) if visual_matches else 0.0
+    top_sim = raw_top_sim / 100.0 if raw_top_sim > 1.0 else raw_top_sim
+    is_cad_like = _is_cad_like_image(dest_path, ocr_text) if is_image else True
+    is_profile_only = is_image and (
+        mode == "profile_image"
+        or (mode == "auto" and top_sim >= 0.85 and not is_cad and not is_cad_like)
+    )
 
     if is_profile_only and visual_matches:
         top = visual_matches[0]
+        clean_tier = "HIGH" if top_sim >= 0.88 else ("MEDIUM" if top_sim >= 0.7 else "LOW")
+        evidence_report = _format_profile_match_markdown_vi(visual_matches, clean_tier)
         extracted_items = [
             {
                 "skuMatch": vm.get("code", ""),
                 "productName": vm.get("name", f"Thanh nhôm {vm.get('code', '')}"),
                 "orderQty": 10,
                 "uom": "Cây",
-                "unitPrice": round(5.8 * float(vm.get("weight_kg_m") or 0.85) * 132000, 0),
-                "lineTotal": round(10 * 5.8 * float(vm.get("weight_kg_m") or 0.85) * 132000, 0),
+                "unitPrice": round(5.8 * float(vm.get("weight") or vm.get("weight_kg_m") or 0.85) * 132000, 0),
+                "lineTotal": round(10 * 5.8 * float(vm.get("weight") or vm.get("weight_kg_m") or 0.85) * 132000, 0),
                 "material": vm.get("brand", "Nhôm định hình"),
-                "dimensions": vm.get("dimensions_raw") or "Cây tiêu chuẩn 5.8m / 6.0m",
+                "dimensions": vm.get("dimensions") or vm.get("dimensions_raw") or "Cây tiêu chuẩn 5.8m / 6.0m",
                 "color": "Theo chỉ định",
-                "imageUrl": vm.get("image_url", ""),
-                "weightKgM": float(vm.get("weight_kg_m") or 0.85),
-                "similarity": round(float(vm.get("similarity", 0)) * 100, 1),
+                "imageUrl": vm.get("img_url") or vm.get("image_url") or "",
+                "weightKgM": float(vm.get("weight") or vm.get("weight_kg_m") or 0.85),
+                "similarity": round(
+                    float(vm.get("similarity", 0))
+                    if float(vm.get("similarity", 0)) > 1.0
+                    else float(vm.get("similarity", 0)) * 100.0,
+                    1,
+                ),
             }
             for vm in visual_matches[:5]
         ]
