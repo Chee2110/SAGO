@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -65,103 +66,7 @@ interface RadarVehicle {
   cargoLoadPercent: number;
 }
 
-const INITIAL_ALERTS: AlertEvent[] = [
-  {
-    id: 'ALT-01',
-    code: '#SO-1082',
-    severity: 'CRITICAL',
-    category: 'ORDER_SHORTAGE',
-    title: 'Thiếu vật tư đơn gấp #SO-1082 (Coteccons)',
-    description:
-      'Thiếu 12 tấm Thép tấm cán nóng SS400 dày 10mm (8.47 tấn) để vào chuyền cắt Laser ca chiều.',
-    impact: 'Nguy cơ trễ tiến độ giao hàng 18 giờ so với cam kết hợp đồng.',
-    timeAgo: '4 phút trước',
-    departmentId: 'supply',
-    targetHref: '/inventory',
-    quickActions: [
-      {
-        label: 'Điều chuyển nhanh từ Kho Bắc Ninh',
-        actionType: 'TRANSFER_STOCK',
-        toastMsg: 'Đã phát lệnh điều chuyển nội bộ 12 tấm SS400 từ Kho Bắc Ninh!',
-      },
-      {
-        label: 'Tạo Phiếu Yêu cầu Mua hàng Khẩn cấp',
-        actionType: 'CREATE_PR',
-        toastMsg: 'Đã khởi tạo yêu cầu mua hàng khẩn gửi Phòng Mua hàng!',
-      },
-    ],
-  },
-  {
-    id: 'ALT-02',
-    code: '51C-982.15',
-    severity: 'CRITICAL',
-    category: 'FLEET_DELAY',
-    title: 'Xe #51C-982.15 kẹt phà Cát Lái — Trễ hẹn > 45 phút',
-    description:
-      'Chuyến TRIP-202610-004 giao 18 tấn kết cấu dầm I200 đi KCN Nhơn Trạch 3 đang dừng quá 35 phút.',
-    impact: 'Ảnh hưởng lịch cẩu hạ hàng tại công trường khách hàng lúc 15:30.',
-    timeAgo: '11 phút trước',
-    departmentId: 'warehouse',
-    targetHref: '/trips/map-tracking',
-    quickActions: [
-      {
-        label: 'Đổi lộ trình qua Cao tốc Long Thành',
-        actionType: 'REROUTE_GPS',
-        toastMsg: 'Đã gửi lộ trình thay thế qua Cao tốc Long Thành xuống Điện thoại Tài xế!',
-      },
-      {
-        label: 'Gửi Zalo thông báo giờ đến mới cho Khách',
-        actionType: 'NOTIFY_CUSTOMER',
-        toastMsg: 'Đã gửi tin nhắn Zalo cập nhật giờ đến mới cho Ban chỉ huy công trường!',
-      },
-    ],
-  },
-  {
-    id: 'ALT-03',
-    code: 'MÁY CHẤN #M04',
-    severity: 'CRITICAL',
-    category: 'MACHINE_DOWNTIME',
-    title: 'Máy chấn Amada #M04 báo dừng chờ bảo trì',
-    description:
-      'Thợ vận hành báo mòn cối chấn V16 và cần căn chỉnh lại cữ sau. Lệnh sản xuất MO-2026-041 tạm dừng.',
-    impact: 'Giảm 18% công suất chấn định hình của Xưởng Sản xuất số 1.',
-    timeAgo: '19 phút trước',
-    departmentId: 'production',
-    targetHref: '/maintenance',
-    quickActions: [
-      {
-        label: 'Tạo phiếu sửa chữa khẩn cho Đội Bảo trì',
-        actionType: 'CREATE_CMMS',
-        toastMsg: 'Đã phát phiếu bảo trì khẩn cấp cho Đội cơ điện!',
-      },
-      {
-        label: 'Chuyển lệnh sang Máy chấn dự phòng #M05',
-        actionType: 'REASSIGN_MACHINE',
-        toastMsg: 'Đã chuyển công đoạn chấn của lệnh MO-2026-041 sang Máy #M05!',
-      },
-    ],
-  },
-  {
-    id: 'ALT-04',
-    code: 'CẢNH BÁO KHO',
-    severity: 'WARNING',
-    category: 'STOCK_ROP',
-    title: '4 mã vật tư chạm ngưỡng tồn kho tối thiểu',
-    description:
-      'Nhôm Xingfa hệ 55 (còn 32 cây), Bu lông M16x60 8.8 (còn 150 bộ), Sơn tĩnh điện Jotun Grey (còn 18 thùng).',
-    impact: 'Dự kiến hết tồn khả dụng trong 3.5 ngày tới theo tốc độ tiêu thụ hiện tại.',
-    timeAgo: '32 phút trước',
-    departmentId: 'warehouse',
-    targetHref: '/settings/items',
-    quickActions: [
-      {
-        label: 'Duyệt đề xuất gom mua vật tư tự động',
-        actionType: 'APPROVE_MRP',
-        toastMsg: 'Đã duyệt đề xuất mua hàng tự động cho 4 mã vật tư chạm ngưỡng tối thiểu!',
-      },
-    ],
-  },
-];
+
 
 const RADAR_VEHICLES: RadarVehicle[] = [
   {
@@ -276,7 +181,7 @@ const RADAR_VEHICLES: RadarVehicle[] = [
 export default function ControlTowerDashboardPage() {
   const [timeRange, setTimeRange] = useState<'TODAY' | 'WEEK' | 'MONTH'>('TODAY');
   const [facility, setFacility] = useState<string>('ALL');
-  const [alerts, setAlerts] = useState<AlertEvent[]>(INITIAL_ALERTS);
+  const [alerts, setAlerts] = usePgDataset<AlertEvent>('DASHBOARD_ALERTS');
   const [selectedAlert, setSelectedAlert] = useState<AlertEvent | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<RadarVehicle>(RADAR_VEHICLES[0]);
   const [isMapExpanded, setIsMapExpanded] = useState<boolean>(false);

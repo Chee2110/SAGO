@@ -584,7 +584,7 @@ export default function GlobalTableEnhancer() {
         <div
           ref={popoverRef}
           style={{ top: popoverTop, left: popoverLeft }}
-          className="fixed z-[9998] w-[260px] rounded-xl bg-white border border-slate-200 shadow-2xl p-2.5 text-xs text-slate-800 space-y-2"
+          className="fixed z-[9998] w-[260px] max-w-[calc(100vw-16px)] rounded-xl bg-white border border-slate-200 shadow-2xl p-2.5 text-xs text-slate-800 space-y-2"
         >
           <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
             <div className="flex items-center gap-1.5 min-w-0 font-extrabold text-slate-900">

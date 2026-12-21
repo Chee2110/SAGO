@@ -10,6 +10,7 @@ Thực hiện trọn vẹn Bước 3 -> Bước 6 trong Sơ đồ Xử lý Bản
 
 import json
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -456,143 +457,124 @@ def build_complete_product_and_order_sheet(
     vat_8_vnd = round((bending_amount_vnd + assembly_vnd) * 0.08, 0)
     grand_total_vnd = subtotal_vnd + vat_10_vnd + vat_8_vnd
 
-    # 4. Tìm các cặp mẫu tương đồng trong 42 cặp để đối chiếu
-    similar_pairs = find_similar_paired_samples(
-        codes_to_lookup, specs["ghi_chu"], specs["nhom"], limit=2
-    )
+    # Đối chiếu tồn kho thực tế từ SAGO PostgreSQL (4.798 mã / 22.792 biến thể màu)
+    def _lookup_sago_stock(rows: list[dict[str, Any]]) -> dict[str, str]:
+        stock_map: dict[str, str] = {}
+        if not rows:
+            return stock_map
+        try:
+            import urllib.request
 
-    out: list[str] = [
-        "[BÁO CÁO BÓC TÁCH BẢN VẼ CAD & TỰ ĐỘNG LẬP BẢNG THÔNG TIN HÀNG HÓA / ĐƠN HÀNG (6 BƯỚC PYTHON + VISION AI)]:",
-        "BẮT BUỘC TRÌNH BÀY ĐẦY ĐỦ CÁC BẢNG DƯỚI ĐÂY CHO NGƯỜI DÙNG (GIỮ NGUYÊN ẢNH MẶT CẮT VÀ SỐ LIỆU):",
-        "",
-    ]
-
-    if image_urls:
-        for p_idx, u in enumerate(image_urls, start=1):
-            out.append(f"![Bản vẽ Trang {p_idx} đã chuẩn hóa góc xoay]({u})")
-        out.append("")
-
-    out.extend(
-        [
-            "### 1. Thông số Kỹ thuật Bóc tách từ Bản vẽ (Bước 1 → Bước 3)",
-            f"- **Ghi chú công việc:** `{specs['ghi_chu']}` | **Ngày bản vẽ:** `{specs['ngay'] or 'Theo bản vẽ'}`",
-            f"- **Khách hàng:** **{specs['khach_hang'] or 'Theo bản vẽ'}** | **Người phụ trách:** {specs['nguoi_phu_trach'] or 'Phòng KD'}",
-            f"- **Hệ nhôm & Màu sắc:** **{specs['nhom'] or 'Theo chỉ định'}** | **Yêu cầu thêm:** {specs['yeu_cau'] or 'Tiêu chuẩn kỹ thuật'}",
-            f"- **Chi tiết hình học đọc từ bản vẽ:**\n{vlm_drawing_text.strip()}",
-            "",
-            "### 2. Bảng Tra cứu Thông số Hàng hóa & Ảnh Mặt cắt từ Kho Catalogue (Bước 4)",
-            "| STT | Hình ảnh Mặt cắt | Mã hàng hóa | Thương hiệu | Tên thanh nhôm | Đơn trọng chuẩn (kg/m) | Chiều dài cây (m) |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
-        ]
-    )
-
-    for b in bom_rows:
-        img_md = f"![Mặt cắt {b['code']}]({b['image_url']})" if b["image_url"] else "—"
-        out.append(
-            f"| {b['stt']} | {img_md} | **{b['code']}** | {b['brand']} | {b['name']} | **{b['unit_weight']} kg/m** | {b['bar_m']}m |"
-        )
-
-    # Nếu bản vẽ vừa tải lên khớp chính xác với 1 cặp trong kho `drawing_order_pairs`, hiển thị luôn Đơn hàng thực tế đi kèm
-    if exact_pair and not exact_pair.get("order_extracted_text") and exact_pair.get("order_filename"):
-        import base64 as _b64
-        from app.config import BASE_DIR as _BASE_DIR
-        from app.multimodal.drawing_preprocessor import preprocess_pdf_or_image_for_vision as _prep_fn
-        from training.scripts.ingest_drawing_pairs import _save_vlm_cache as _save_cache_fn
-
-        ord_fp = _BASE_DIR / "training" / "drawing_order_pairs" / exact_pair["order_filename"]
-        if ord_fp.exists():
-            ord_prep = _prep_fn(
-                ord_fp,
-                dpi=165,
-                max_vision_pages=1,
-                custom_prefix=f"pair_dh_{exact_pair.get('order_md5') or 'ondemand'}",
-                reuse_existing_png=True,
+            api_url = os.getenv(
+                "SAGO_CATALOG_MATCH_URL",
+                "http://localhost:4000/api/v1/catalog/match-drawing-items",
             )
-            if ord_prep["first_page_b64"]:
-                live_ord_txt = extract_order_scan_with_vlm(
-                    _b64.b64decode(ord_prep["first_page_b64"])
-                )
-                if live_ord_txt and not live_ord_txt.startswith("[Lỗi"):
-                    exact_pair["order_extracted_text"] = live_ord_txt
-                    if exact_pair.get("order_md5"):
-                        _save_cache_fn({f"dh_{exact_pair['order_md5']}": live_ord_txt})
-                    with get_connection() as conn:
-                        conn.execute(
-                            "UPDATE drawing_order_pairs SET order_extracted_text = ? WHERE pair_id = ?",
-                            (live_ord_txt, exact_pair["pair_id"]),
-                        )
-                        conn.commit()
+            payload = json.dumps(
+                {
+                    "items": [
+                        {
+                            "key": str(i),
+                            "sku": str(r.get("code", "")),
+                            "name": str(r.get("name", "")),
+                            "brand": str(r.get("brand", "")),
+                            "qty": float(r.get("bars") or 1),
+                        }
+                        for i, r in enumerate(rows)
+                    ]
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                api_url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for res in data.get("results", []):
+                key = str(res.get("key", ""))
+                st = res.get("stockStatus")
+                item = res.get("matchedItem") or {}
+                avail = float(item.get("stockQty") or 0)
+                uom = item.get("uom") or ""
+                shortage = float(res.get("shortageQty") or 0)
+                if st == "ENOUGH":
+                    stock_map[key] = f"Đủ ({avail:,.0f} {uom})"
+                elif st == "PARTIAL":
+                    stock_map[key] = f"Thiếu {shortage:,.0f} (tồn {avail:,.0f})"
+                elif st == "OUT_OF_STOCK":
+                    stock_map[key] = "Hết hàng"
+                else:
+                    alts = res.get("suggestions") or []
+                    if alts:
+                        stock_map[key] = f"Chưa có (gợi ý: {alts[0].get('code', '')})"
+                    else:
+                        stock_map[key] = "Chưa có mã"
+        except Exception:
+            pass
+        return stock_map
 
-    if exact_pair and exact_pair.get("order_extracted_text"):
-        ord_imgs = json.loads(exact_pair.get("order_image_urls") or "[]")
-        out.extend(
-            [
-                "",
-                f"### 3. Phiếu Đơn hàng Thực tế Đi kèm Bản vẽ (`{exact_pair['order_filename']}` — Mã đơn: `{exact_pair['order_code']}`)",
-            ]
-        )
-        if ord_imgs:
-            out.append(f"![Đơn hàng {exact_pair['order_filename']}]({ord_imgs[0]})")
-        out.append(exact_pair["order_extracted_text"])
-        return "\n".join(out)
+    sago_stock_map = _lookup_sago_stock(bom_rows)
 
+    out: list[str] = []
+
+    # Ảnh bản vẽ thu nhỏ gọn gàng (1 dòng, bấm vào để phóng to)
+    if image_urls:
+        out.append(f"![Bản vẽ]({image_urls[0]})")
+
+    # Dòng tiêu đề thông tin chung siêu gọn (không rườm rà)
+    meta_parts = [
+        f"**KH:** {specs['khach_hang'] or 'Theo bản vẽ'}",
+        f"**Hệ:** {specs['nhom'] or 'Theo chỉ định'}",
+        f"**Ngày:** {specs['ngay'] or '—'}",
+    ]
+    if specs.get("ghi_chu"):
+        meta_parts.append(f"**Ghi chú:** {specs['ghi_chu']}")
+    out.append(" | ".join(meta_parts))
+    out.append("")
+
+    # ĐÚNG 1 BẢNG BIỂU DUY NHẤT (gọn gàng, không lặp lại Catalogue, kèm cột Tồn kho SAGO)
     out.extend(
         [
-            "",
-            "### 3. Bảng Dự trù Đơn hàng Hoàn chỉnh Tính từ Bản vẽ (Bước 5 — Chuẩn Form Đơn hàng Sản xuất)",
-            "#### I. Phần nhân công uốn vòm:",
-            "| Stt | Mã hàng hóa | Tên hàng hóa | Bán kính R (mm) | Số lượng (bộ) | Chiều dài Cung lốc (mm) | Chiều dài chân cộng thêm (mm) | Chiều dài tính tiền (m) | Đơn giá (VNĐ) | Thành tiền (VNĐ) |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| STT | Ảnh | Mã hàng | Hạng mục / Vật tư | ĐVT | SL | Quy cách / KL | Đơn giá (₫) | Thành tiền (₫) | Tồn kho SAGO |",
+            "| :---: | :---: | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :---: |",
         ]
     )
-    for br in bending_rows:
+
+    row_no = 1
+    if bom_rows:
+        out.append("| | | | **I. Vật tư BOM** | | | | | | |")
+        for idx, b in enumerate(bom_rows):
+            img_md = f"![{b['code']}]({b['image_url']})" if b["image_url"] else "—"
+            spec_txt = f"{b['bar_m']:g}m • {b['weight_kg']:.2f} kg"
+            stock_txt = sago_stock_map.get(str(idx), "—")
+            out.append(
+                f"| {row_no} | {img_md} | **{b['code']}** | {b['name']} | Cây | {b['bars']:g} | {spec_txt} | {b['unit_price']:,} | {b['amount_vnd']:,.0f} | {stock_txt} |"
+            )
+            row_no += 1
+
+    if bending_rows:
+        out.append("| | | | **II. Nhân công uốn vòm** | | | | | | |")
+        for br in bending_rows:
+            spec_txt = f"R{br['r_mm']:g} • {br['bill_m']:.2f}m"
+            out.append(
+                f"| {row_no} | — | **{br['symbol']}** | {br['title']} | Bộ | {br['sl']} | {spec_txt} | {br['unit_price']:,} | {br['amount_vnd']:,.0f} | Dịch vụ |"
+            )
+            row_no += 1
+
+    if specs.get("has_gc") or specs.get(" has_gc"):
+        out.append("| | | | **III. Gia công hoàn thiện** | | | | | | |")
         out.append(
-            f"| {br['stt']} | **{br['symbol']}** | {br['title']} | {br['r_mm']:g} | {br['sl']} | {br['arc_mm']:,.0f} | {br['leg_mm']:,.0f} | **{br['bill_m']:.2f}** | {br['unit_price']:,} | **{br['amount_vnd']:,.0f}** |"
+            f"| {row_no} | — | **{sym_main}** | Gia công cắt ghép hoàn thiện | Bộ | {sl_main} | {total_m2:.2f} m² | 250,000 | {assembly_vnd:,.0f} | Dịch vụ |"
         )
+
+    vat_total = vat_10_vnd + vat_8_vnd
     out.extend(
         [
-            f"| — | **Tổng nhân công uốn** | — | — | **{total_bending_sets} bộ** | — | — | **{total_bending_m:.2f} m** | — | **{bending_amount_vnd:,.0f} VNĐ** |",
-            "",
-            "#### II. Bảng dự trù vật tư nhôm (BOM):",
-            "| Stt | Mã hàng hóa | Tên hàng hóa | Màu sắc / Hệ | Kích thước (m) | Số Lượng (cây) | Đơn trọng (kg/m) | Trọng lượng (kg) | Đơn giá (VNĐ/kg) | Thành tiền (VNĐ) |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            f"| | | | **Cộng tiền hàng** | | | {total_weight_kg:.2f} kg | | **{subtotal_vnd:,.0f}** | |",
+            f"| | | | Thuế VAT (10% VT / 8% NC) | | | | | {vat_total:,.0f} | |",
+            f"| | | | **TỔNG THANH TOÁN** | | | | | **{grand_total_vnd:,.0f} ₫** | |",
         ]
     )
-
-    for b in bom_rows:
-        out.append(
-            f"| {b['stt']} | **{b['code']}** | {b['name']} | {specs['nhom'] or b['brand']} | {b['bar_m']} | **{b['bars']:g}** | {b['unit_weight']} | **{b['weight_kg']:.2f}** | {b['unit_price']:,} | **{b['amount_vnd']:,.0f}** |"
-        )
-    out.append(
-        f"| — | **Tổng tiền vật tư** | — | — | — | **{total_bars:g} cây** | — | **{total_weight_kg:.2f} kg** | — | **{total_mat_vnd:,.0f} VNĐ** |"
-    )
-
-    if specs[" has_gc"]:
-        out.extend(
-            [
-                "",
-                "#### III. Phần nhân công gia công cắt ghép hoàn thiện (do bản vẽ ghi `+GC`):",
-                "| Stt | Mã hàng hóa | Tên hàng hóa | Rộng (mm) | Cao (mm) | M2/bộ | Tổng M2 | Số Lượng (bộ) | Đơn giá (VNĐ) | Thành tiền (VNĐ) |",
-                "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-                f"| 1 | **{sym_main}** | Gia công hoàn thiện vách/cửa | {w_main:,.0f} | {h_main:,.0f} | {m2_per_set:.2f} | {total_m2:.2f} | {sl_main} | 250,000 | **{assembly_vnd:,.0f}** |",
-            ]
-        )
-
-    out.extend(
-        [
-            "",
-            "#### Tổng hợp Giá trị Đơn hàng Dự kiến:",
-            f"- **Tổng cộng đơn hàng (trước thuế):** `{subtotal_vnd:,.0f} VNĐ`",
-            f"- **Thuế VAT 10% (Vật tư nhôm):** `{vat_10_vnd:,.0f} VNĐ` | **Thuế VAT 8% (Nhân công):** `{vat_8_vnd:,.0f} VNĐ`",
-            f"- **TỔNG TIỀN THANH TOÁN DỰ KIẾN:** **`{grand_total_vnd:,.0f} VNĐ`**",
-        ]
-    )
-
-    if similar_pairs:
-        refs = ", ".join(
-            f"`{p['drawing_filename']}` ↔ `{p['order_filename']}` (Đơn `{p['order_code']}` - KH: {p['customer_name']})"
-            for p in similar_pairs
-        )
-        out.append(f"- **Cặp bản vẽ – đơn hàng mẫu đối chiếu trong kho:** {refs}")
 
     return "\n".join(out)

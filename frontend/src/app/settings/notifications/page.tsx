@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { emitDeptActivity } from '../../../lib/deptActivityBus';
@@ -30,67 +31,10 @@ interface EventChannelRule {
   deptId: string;
 }
 
-const INITIAL_EVENT_MATRIX: EventChannelRule[] = [
-  {
-    id: 'EV-01',
-    eventCode: 'ORDER_SHORTAGE_P0',
-    eventName: 'Đơn hàng thiếu vật tư khẩn cấp khi vào chuyền (SHORTAGE P0)',
-    priority: 'P0',
-    recipientDesc: 'Trưởng phòng Mua hàng + Quản đốc Xưởng + App Quản lý',
-    emailEnabled: true,
-    smsEnabled: true,
-    zaloZnsEnabled: true,
-    webPushSoundEnabled: true,
-    templateText:
-      '[SAGO KHẨN CẤP] Đơn hàng {{orderCode}} của {{customerName}} thiếu {{shortageQty}} {{sku}}. Đã tự động sinh phiếu đề xuất mua PR {{prCode}}.',
-    deptId: 'supply',
-  },
-  {
-    id: 'EV-02',
-    eventCode: 'FLEET_SLA_DELAY_30M',
-    eventName: 'Cảnh báo chuyến xe có nguy cơ trễ hạn SLA > 30 phút',
-    priority: 'P0',
-    recipientDesc: 'Điều phối viên Đội xe (DSP) + Nhân viên Kinh doanh phụ trách',
-    emailEnabled: false,
-    smsEnabled: true,
-    zaloZnsEnabled: true,
-    webPushSoundEnabled: true,
-    templateText:
-      '[SAGO TMS] Xe {{vehiclePlate}} (Chuyến {{tripCode}}) đang trễ {{delayMins}} phút tại {{location}}. Dự kiến ETA mới: {{newEta}}.',
-    deptId: 'warehouse',
-  },
-  {
-    id: 'EV-03',
-    eventCode: 'ORDER_CONFIRMED_DEPOSIT',
-    eventName: 'Xác nhận đơn hàng (CONFIRMED) & Ghi nhận tiền đặt cọc',
-    priority: 'P1',
-    recipientDesc: 'Khách hàng B2B + Phòng Kế toán + Phòng Kế hoạch Xưởng',
-    emailEnabled: true,
-    smsEnabled: false,
-    zaloZnsEnabled: true,
-    webPushSoundEnabled: false,
-    templateText:
-      'Kính gửi {{customerName}}, SAGO xác nhận Đơn hàng {{orderCode}} đã nhận cọc {{depositAmount}} VNĐ. Ngày giao cam kết: {{slaDate}}.',
-    deptId: 'accounting',
-  },
-  {
-    id: 'EV-04',
-    eventCode: 'POD_DELIVERED_SUCCESS',
-    eventName: 'Hoàn thành giao hàng & Ký nhận điện tử (POD Submitted)',
-    priority: 'P1',
-    recipientDesc: 'Người đặt hàng (Khách hàng) + Kế toán Công nợ',
-    emailEnabled: true,
-    smsEnabled: false,
-    zaloZnsEnabled: true,
-    webPushSoundEnabled: true,
-    templateText:
-      '[SAGO POD] Đơn hàng {{orderCode}} đã giao thành công lúc {{deliveredAt}}. Xem ảnh kiện hàng & chữ ký điện tử tại: https://portal.sago.vn/pod/{{orderCode}}',
-    deptId: 'sales',
-  },
-];
+
 
 export default function NotificationSettingsPage() {
-  const [rules, setRules] = useState<EventChannelRule[]>(INITIAL_EVENT_MATRIX);
+  const [rules, setRules] = usePgDataset<EventChannelRule>('SETTINGS_NOTIFICATIONS_EVENT_MATRIX');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('EV-01');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -177,6 +121,14 @@ export default function NotificationSettingsPage() {
     );
     setTimeout(() => setToastMsg(null), 4000);
   };
+
+  if (!selectedRule) {
+    return (
+      <div className="p-8 text-center text-xs font-medium text-slate-500">
+        Đang tải cấu hình thông báo từ PostgreSQL...
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-[1680px] mx-auto">

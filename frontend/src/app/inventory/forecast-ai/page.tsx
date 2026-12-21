@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { emitDeptActivity } from '../../../lib/deptActivityBus';
@@ -19,47 +20,10 @@ interface ForecastRow {
   approved: boolean;
 }
 
-const INITIAL_FORECASTS: ForecastRow[] = [
-  {
-    id: 'FC-01',
-    sku: 'TP-SS400-T10',
-    name: 'Thép tấm cán nóng SS400 10×1500×6000mm',
-    currentAvailable: '46 Tấm (32.5 Tấn)',
-    dynamicSafetyStock: '25 Tấm (Mùa cao điểm xây dựng Q4)',
-    recommendedRop: '40 Tấm',
-    eoqQuantity: '60 Tấm (42.39 Tấn)',
-    forecast30DaysDemand: '115 Tấm (±6 Tấm)',
-    confidenceBand: '95.4%',
-    approved: false,
-  },
-  {
-    id: 'FC-02',
-    sku: 'NH-XINGFA-55',
-    name: 'Nhôm thanh định hình Xingfa hệ 55 (Cây 5.8m)',
-    currentAvailable: '32 Cây (206 kg)',
-    dynamicSafetyStock: '65 Cây',
-    recommendedRop: '90 Cây',
-    eoqQuantity: '250 Cây (1.61 Tấn)',
-    forecast30DaysDemand: '380 Cây (±18 Cây)',
-    confidenceBand: '94.1%',
-    approved: false,
-  },
-  {
-    id: 'FC-03',
-    sku: 'TH-I-200X100',
-    name: 'Thép hình chữ I kết cấu Q345B (I200×100)',
-    currentAvailable: '65 Cây (8.32 Tấn)',
-    dynamicSafetyStock: '30 Cây',
-    recommendedRop: '50 Cây',
-    eoqQuantity: '80 Cây (10.24 Tấn)',
-    forecast30DaysDemand: '95 Cây (±5 Cây)',
-    confidenceBand: '96.2%',
-    approved: true,
-  },
-];
+
 
 export default function AiDemandForecastPage() {
-  const [rows, setRows] = useState<ForecastRow[]>(INITIAL_FORECASTS);
+  const [rows, setRows] = usePgDataset<ForecastRow>('INVENTORY_FORECAST_AI_FORECASTS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

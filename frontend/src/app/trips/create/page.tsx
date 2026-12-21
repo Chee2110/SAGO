@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -27,41 +28,10 @@ interface PendingDeliveryOrder {
   selected: boolean;
 }
 
-const INITIAL_DOS: PendingDeliveryOrder[] = [
-  {
-    id: "do-1",
-    doNo: "DO-2026-0512",
-    customer: "Tập đoàn Xây dựng Coteccons",
-    destination: "Công trường KCN Phú Mỹ 3, Bà Rịa - Vũng Tàu",
-    weightKg: 4250,
-    maxLengthM: 6.0,
-    requiresCrane: true,
-    selected: true,
-  },
-  {
-    id: "do-2",
-    doNo: "DO-2026-0515",
-    customer: "Nhà máy Kết cấu Thép Đại Dũng",
-    destination: "KCN Nhơn Trạch 2, Đồng Nai (Cùng tuyến QL51)",
-    weightKg: 2800,
-    maxLengthM: 5.8,
-    requiresCrane: true,
-    selected: true,
-  },
-  {
-    id: "do-3",
-    doNo: "DO-2026-0519",
-    customer: "Công ty Điện công nghiệp Phúc Thịnh",
-    destination: "KCN Tân Bình, TP.HCM",
-    weightKg: 950,
-    maxLengthM: 2.2,
-    requiresCrane: false,
-    selected: false,
-  },
-];
+
 
 export default function TripDispatcherCreatePage() {
-  const [orders, setOrders] = useState<PendingDeliveryOrder[]>(INITIAL_DOS);
+  const [orders, setOrders] = usePgDataset<PendingDeliveryOrder>('TRIPS_CREATE_DOS');
   const [selectedVehicle, setSelectedVehicle] = useState<"CRANE_8T" | "TRUCK_3_5T" | "TRAILER_32T">("CRANE_8T");
   const [dispatchedTripNo, setDispatchedTripNo] = useState<string | null>(null);
 

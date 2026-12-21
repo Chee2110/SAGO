@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -17,44 +18,10 @@ interface HoldingCostRow {
   clearanceProposed: boolean;
 }
 
-const INITIAL_COST_ROWS: HoldingCostRow[] = [
-  {
-    id: 'HC-01',
-    sku: 'TP-SS400-T10',
-    name: 'Thép tấm cán nóng SS400 10×1500×6000mm',
-    weightTons: 45.2,
-    avgStorageDays: 18,
-    preservationCostVnd: 4200000,
-    capitalOpportunityCostVnd: 8900000,
-    isDeadStock180: false,
-    clearanceProposed: false,
-  },
-  {
-    id: 'HC-02',
-    sku: 'TH-U-160X64',
-    name: 'Thép hình chữ U160×64×5 (Lô dự án cũ tồn đọng)',
-    weightTons: 28.5,
-    avgStorageDays: 194,
-    preservationCostVnd: 19400000,
-    capitalOpportunityCostVnd: 46800000,
-    isDeadStock180: true,
-    clearanceProposed: false,
-  },
-  {
-    id: 'HC-03',
-    sku: 'TP-Q345B-T30',
-    name: 'Thép tấm dày đặc chủng Q345B dày 30mm',
-    weightTons: 16.8,
-    avgStorageDays: 186,
-    preservationCostVnd: 11200000,
-    capitalOpportunityCostVnd: 29500000,
-    isDeadStock180: true,
-    clearanceProposed: false,
-  },
-];
+
 
 export default function InventoryHoldingCostsPage() {
-  const [rows, setRows] = useState<HoldingCostRow[]>(INITIAL_COST_ROWS);
+  const [rows, setRows] = usePgDataset<HoldingCostRow>('INVENTORY_COSTS_COST_ROWS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

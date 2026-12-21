@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -39,65 +40,10 @@ interface MillCertificate {
   status: "VERIFIED" | "WARNING";
 }
 
-const INITIAL_CERTS: MillCertificate[] = [
-  {
-    id: "mc-1",
-    certNo: "MTC-POSCO-2026-8821",
-    heatNo: "HEAT-POSCO-9981",
-    lotNo: "LOT-2603-A01",
-    supplier: "POSCO Yamato Vina",
-    materialGrade: "SS400 / JIS G3101",
-    standard: "JIS G3101",
-    c: 0.16,
-    si: 0.22,
-    mn: 0.65,
-    p: 0.018,
-    s: 0.012,
-    yieldStrength: 285,
-    tensileStrength: 445,
-    elongation: 24.5,
-    status: "VERIFIED",
-  },
-  {
-    id: "mc-2",
-    certNo: "MTC-FORMOSA-2026-3310",
-    heatNo: "HEAT-FHS-4412",
-    lotNo: "LOT-2603-B09",
-    supplier: "Formosa Hà Tĩnh (FHS)",
-    materialGrade: "SPCC-SD / JIS G3141",
-    standard: "JIS G3141",
-    c: 0.08,
-    si: 0.05,
-    mn: 0.38,
-    p: 0.015,
-    s: 0.01,
-    yieldStrength: 210,
-    tensileStrength: 340,
-    elongation: 38.0,
-    status: "VERIFIED",
-  },
-  {
-    id: "mc-3",
-    certNo: "MTC-HYUNDAI-2026-1094",
-    heatNo: "HEAT-HYU-7720",
-    lotNo: "LOT-2603-C14",
-    supplier: "Hyundai Steel",
-    materialGrade: "S355JR / EN 10025",
-    standard: "EN 10025-2",
-    c: 0.21,
-    si: 0.42,
-    mn: 1.45,
-    p: 0.024,
-    s: 0.019,
-    yieldStrength: 372,
-    tensileStrength: 520,
-    elongation: 22.0,
-    status: "VERIFIED",
-  },
-];
+
 
 export default function CoCqManagementPage() {
-  const [certs, setCerts] = useState<MillCertificate[]>(INITIAL_CERTS);
+  const [certs, setCerts] = usePgDataset<MillCertificate>('QUALITY_CO_CQ_CERTS');
   const [ocrScanning, setOcrScanning] = useState(false);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -29,136 +30,11 @@ interface IntegrationConnector {
   autoPushEnabled: boolean;
 }
 
-const INITIAL_CONNECTORS: IntegrationConnector[] = [
-  // Tab 1: 3PL
-  {
-    id: 'INT-3PL-01',
-    tab: '3PL',
-    name: 'Viettel Post (VTP Enterprise Cargo)',
-    providerCode: 'VTP_HEAVY_API',
-    description: 'Tự động đẩy đơn phụ kiện & kiện hàng < 500kg, lấy mã vận đơn và đồng bộ hành trình.',
-    endpointUrl: 'https://partner.viettelpost.vn/v2/order/createOrder',
-    apiKeyMasked: 'vtp_live_99812****************88a1',
-    webhookStatus: 'CONNECTED',
-    lastSync: '2 phút trước (248 vận đơn)',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-3PL-02',
-    tab: '3PL',
-    name: 'Giao Hàng Nhanh (GHN Heavy & Bulky)',
-    providerCode: 'GHN_API_V2',
-    description: 'Kết nối dịch vụ giao hàng nặng GHN, in tem vận đơn nhiệt A6 trực tiếp từ Kho SAGO.',
-    endpointUrl: 'https://online-gateway.ghn.vn/shiip/public-api/v2',
-    apiKeyMasked: 'ghn_prod_44109****************21c9',
-    webhookStatus: 'CONNECTED',
-    lastSync: '8 phút trước',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-3PL-03',
-    tab: '3PL',
-    name: 'Giao Hàng Tiết Kiệm (GHTK B2B)',
-    providerCode: 'GHTK_PRO',
-    description: 'Đồng bộ cước phí dự kiến, trạng thái giao nhận POD và đối soát tiền thu hộ COD tự động.',
-    endpointUrl: 'https://services.giaohangtietkiem.vn/services/shipment',
-    apiKeyMasked: 'ghtk_tok_77210****************10f4',
-    webhookStatus: 'STANDBY',
-    lastSync: '1 giờ trước',
-    autoPushEnabled: false,
-  },
-  // Tab 2: ECOMMERCE
-  {
-    id: 'INT-EC-01',
-    tab: 'ECOMMERCE',
-    name: 'Shopee Mall Official (Gian hàng Vật tư Cơ khí SAGO)',
-    providerCode: 'SHOPEE_OPEN_V2',
-    description: 'Nhận Webhook đơn hàng mới tức thì về OMS Hub và trừ tồn kho khả dụng tự động.',
-    endpointUrl: 'https://partner.shopeemobile.com/api/v2/order',
-    apiKeyMasked: 'shp_live_38192****************77b2',
-    webhookStatus: 'CONNECTED',
-    lastSync: 'Vừa xong (Realtime Webhook)',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-EC-02',
-    tab: 'ECOMMERCE',
-    name: 'TikTok Shop Vietnam',
-    providerCode: 'TIKTOK_SHOP_API',
-    description: 'Đồng bộ danh mục SKU phụ kiện kim khí, bu lông cường độ cao và đơn đặt hàng.',
-    endpointUrl: 'https://open-api.tiktokglobalshop.com/order/202309',
-    apiKeyMasked: 'tts_live_66401****************90e1',
-    webhookStatus: 'CONNECTED',
-    lastSync: '14 phút trước',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-EC-03',
-    tab: 'ECOMMERCE',
-    name: 'Lazada LazMall B2B',
-    providerCode: 'LAZADA_OP',
-    description: 'Đồng bộ tồn kho 2 chiều và tự động xuất phiếu nhặt hàng Pick-list khi có đơn mới.',
-    endpointUrl: 'https://api.lazada.vn/rest/orders/get',
-    apiKeyMasked: 'laz_live_11920****************44d0',
-    webhookStatus: 'STANDBY',
-    lastSync: '3 giờ trước',
-    autoPushEnabled: false,
-  },
-  // Tab 3: ERP / Accounting
-  {
-    id: 'INT-ERP-01',
-    tab: 'ERP',
-    name: 'MISA AMIS Kế Toán & Hóa Đơn Điện Tử MeInvoice',
-    providerCode: 'MISA_AMIS_REST',
-    description: 'Đẩy bút toán doanh thu, giá vốn xuất kho và phát hành hóa đơn VAT tự động khi đơn DELIVERED.',
-    endpointUrl: 'https://actapp.misa.vn/apir/sync/v1/vouchers',
-    apiKeyMasked: 'misa_key_88219****************33a8',
-    webhookStatus: 'CONNECTED',
-    lastSync: '5 phút trước (100% khớp công nợ)',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-ERP-02',
-    tab: 'ERP',
-    name: 'SAP S/4HANA & Bravo ERP Connector',
-    providerCode: 'SAP_ODATA_V4',
-    description: 'Đồng bộ sổ cái tổng hợp (GL), hạn mức tín dụng khách hàng B2B và chi phí sản xuất MO.',
-    endpointUrl: 'https://sap-gw.sago.vn/sap/opu/odata4/sago/api',
-    apiKeyMasked: 'sap_oauth_55102****************92f1',
-    webhookStatus: 'CONNECTED',
-    lastSync: '15 phút trước',
-    autoPushEnabled: true,
-  },
-  // Tab 4: EDI
-  {
-    id: 'INT-EDI-01',
-    tab: 'EDI',
-    name: 'Chuẩn ANSI X12 / EDIFACT — EDI 850 (Purchase Order)',
-    providerCode: 'EDI_850_INBOUND',
-    description: 'Tiếp nhận đơn đặt hàng điện tử tự động từ các tập đoàn FDI Nhật Bản, Hàn Quốc, Châu Âu.',
-    endpointUrl: 'sftp://edi-gateway.sago.vn:2222/inbound/850',
-    apiKeyMasked: 'AS2-CERT-SAGO-FDI-2026',
-    webhookStatus: 'CONNECTED',
-    lastSync: '10 phút trước',
-    autoPushEnabled: true,
-  },
-  {
-    id: 'INT-EDI-02',
-    tab: 'EDI',
-    name: 'EDI 856 (Advance Ship Notice - ASN) & EDI 810 (Invoice)',
-    providerCode: 'EDI_856_810_OUT',
-    description: 'Gửi thông báo giao hàng trước (ASN kèm mã kiện Barcode/Số Lô) và Hóa đơn điện tử chuẩn EDI.',
-    endpointUrl: 'sftp://edi-gateway.sago.vn:2222/outbound/856_810',
-    apiKeyMasked: 'AS2-CERT-SAGO-ASN-2026',
-    webhookStatus: 'CONNECTED',
-    lastSync: '22 phút trước',
-    autoPushEnabled: true,
-  },
-];
+
 
 export default function IntegrationsSettingPage() {
   const [activeTab, setActiveTab] = useState<'3PL' | 'ECOMMERCE' | 'ERP' | 'EDI'>('3PL');
-  const [connectors, setConnectors] = useState<IntegrationConnector[]>(INITIAL_CONNECTORS);
+  const [connectors, setConnectors] = usePgDataset<IntegrationConnector>('SETTINGS_INTEGRATIONS_CONNECTORS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

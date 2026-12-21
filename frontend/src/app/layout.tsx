@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
@@ -6,6 +6,12 @@ import PageTransition3D from '../components/PageTransition3D';
 import GlobalAIChatWidget from '../components/GlobalAIChatWidget';
 import GlobalTableEnhancer from '../components/GlobalTableEnhancer';
 import { Suspense } from 'react';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+};
 
 export const metadata: Metadata = {
   title: 'SAGO · Hệ Thống Điều Hành Vận Hành & Quản Trị Doanh Nghiệp',
@@ -28,7 +34,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="sago-classic-theme text-[#0F172A] h-screen overflow-hidden flex antialiased font-sans selection:bg-[#2563EB]/15 selection:text-[#1D4ED8] relative">
+      <body className="sago-classic-theme text-[#0F172A] h-dvh overflow-hidden flex antialiased font-sans selection:bg-[#2563EB]/15 selection:text-[#1D4ED8] relative">
         {/* Quầng sáng Bạch Kim & Xanh Dương Công Nghệ (Modern Slate & Cobalt Tech Ambient Glow) */}
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <div className="absolute -top-28 -left-24 w-[480px] h-[480px] rounded-full bg-blue-500/10 blur-[110px]" />
@@ -62,8 +68,12 @@ export default function RootLayout({
           </main>
         </div>
 
-        <GlobalAIChatWidget />
-        <GlobalTableEnhancer />
+        <Suspense fallback={null}>
+          <GlobalAIChatWidget />
+        </Suspense>
+        <Suspense fallback={null}>
+          <GlobalTableEnhancer />
+        </Suspense>
       </body>
     </html>
   );

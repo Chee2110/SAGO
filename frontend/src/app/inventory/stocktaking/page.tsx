@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -20,53 +21,10 @@ interface CycleCountRow {
   approved: boolean;
 }
 
-const INITIAL_COUNTS: CycleCountRow[] = [
-  {
-    id: 'CC-01',
-    binCode: 'WH-VSIP • Rack A-04',
-    sku: 'TP-SS400-T10',
-    name: 'Thép tấm cán nóng SS400 dày 10mm',
-    systemQty: 64,
-    countedQty: 64,
-    uom: 'Tấm',
-    systemWeightKg: 45216,
-    countedWeightKg: 45190,
-    unitCostVnd: 15200000,
-    reason: 'Chênh lệch -26 kg nằm trong dung sai cán nóng JIS (±0.3%)',
-    approved: true,
-  },
-  {
-    id: 'CC-02',
-    binCode: 'WH-VSIP • Rack B-02',
-    sku: 'NH-XINGFA-55',
-    name: 'Nhôm thanh định hình Xingfa hệ 55 (Cây 5.8m)',
-    systemQty: 42,
-    countedQty: 40,
-    uom: 'Cây',
-    systemWeightKg: 270.9,
-    countedWeightKg: 258.0,
-    unitCostVnd: 620000,
-    reason: 'Xuất 2 cây làm mẫu thử nghiệm mặt dựng chưa quét PDA',
-    approved: false,
-  },
-  {
-    id: 'CC-03',
-    binCode: 'WH-VSIP • Kệ F-08',
-    sku: 'BL-8.8-M16X60',
-    name: 'Bu lông cường độ cao 8.8 M16×60',
-    systemQty: 180,
-    countedQty: 185,
-    uom: 'Bộ',
-    systemWeightKg: 26.1,
-    countedWeightKg: 26.8,
-    unitCostVnd: 14500,
-    reason: 'Thừa 5 bộ do NCC giao dư khuyến mãi đóng thùng',
-    approved: false,
-  },
-];
+
 
 export default function StocktakingCycleCountPage() {
-  const [rows, setRows] = useState<CycleCountRow[]>(INITIAL_COUNTS);
+  const [rows, setRows] = usePgDataset<CycleCountRow>('INVENTORY_STOCKTAKING_COUNTS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

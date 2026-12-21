@@ -76,6 +76,39 @@ export class OperationsService {
       });
     }
 
+    // Tự động đẩy Order từ IN_PRODUCTION -> PRODUCED khi toàn bộ MO của đơn đã hoàn thành
+    if (updated.status === 'COMPLETED' && mo.orderNumber) {
+      const siblingMos = await this.prisma.manufacturingOrder.findMany({
+        where: { orderNumber: mo.orderNumber },
+      });
+      const allCompleted =
+        siblingMos.length > 0 && siblingMos.every((m) => m.status === 'COMPLETED');
+      if (allCompleted) {
+        const order = await this.prisma.order.findFirst({
+          where: { orderNumber: mo.orderNumber },
+        });
+        if (order && order.status === 'IN_PRODUCTION') {
+          await this.prisma.order.update({
+            where: { id: order.id },
+            data: { status: 'PRODUCED' },
+          });
+          await this.prisma.auditLog.create({
+            data: {
+              action: 'AUTO_ORDER_PRODUCED_FROM_MO',
+              resource: 'Order',
+              resourceId: order.id,
+              details: {
+                orderNumber: order.orderNumber,
+                completedMoNumber: updated.moNumber,
+                from: 'IN_PRODUCTION',
+                to: 'PRODUCED',
+              },
+            },
+          });
+        }
+      }
+    }
+
     return updated;
   }
 
@@ -265,6 +298,112 @@ export class OperationsService {
       averageFactoryOeePercent: Number(avgOee.toFixed(1)),
       esgCarbonSavedKg: 420.5,
     };
+  }
+
+  // 7. GENERIC POSTGRESQL DATASETS (stored in company_settings as DATASET_<KEY>)
+  async listDatasets() {
+    const rows = await this.prisma.companySetting.findMany({
+      where: { settingKey: { startsWith: 'DATASET_' } },
+      orderBy: { settingKey: 'asc' },
+    });
+    return rows.map((r) => ({
+      key: r.settingKey.replace(/^DATASET_/, ''),
+      count: Array.isArray(r.settingData) ? r.settingData.length : 1,
+      updatedAt: r.updatedAt,
+    }));
+  }
+
+  async getDataset(key: string) {
+    const safeKey = `DATASET_${key.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+    const row = await this.prisma.companySetting.findUnique({
+      where: { settingKey: safeKey },
+    });
+    return {
+      key: safeKey.replace(/^DATASET_/, ''),
+      data: row?.settingData ?? [],
+      updatedAt: row?.updatedAt ?? null,
+    };
+  }
+
+  async putDataset(key: string, body: any) {
+    const safeKey = `DATASET_${key.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+    const data = body && typeof body === 'object' && 'data' in body ? body.data : body;
+    const saved = await this.prisma.companySetting.upsert({
+      where: { settingKey: safeKey },
+      update: { settingData: data },
+      create: { settingKey: safeKey, settingData: data },
+    });
+    return {
+      key: safeKey.replace(/^DATASET_/, ''),
+      data: saved.settingData,
+      updatedAt: saved.updatedAt,
+    };
+  }
+
+  // 8. PER-USER AI CHAT SESSIONS (stored in PostgreSQL company_settings as CHAT_SESSIONS_<userId>)
+  private chatSettingKey(userId: string) {
+    const safe = String(userId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    return `CHAT_SESSIONS_${safe}`;
+  }
+
+  private async readUserSessions(userId: string): Promise<any[]> {
+    const row = await this.prisma.companySetting.findUnique({
+      where: { settingKey: this.chatSettingKey(userId) },
+    });
+    return Array.isArray(row?.settingData) ? (row.settingData as any[]) : [];
+  }
+
+  private async writeUserSessions(userId: string, sessions: any[]) {
+    const trimmed = sessions
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .slice(0, 50);
+    await this.prisma.companySetting.upsert({
+      where: { settingKey: this.chatSettingKey(userId) },
+      update: { settingData: trimmed },
+      create: { settingKey: this.chatSettingKey(userId), settingData: trimmed },
+    });
+    return trimmed;
+  }
+
+  async listChatSessions(userId: string) {
+    return this.readUserSessions(userId);
+  }
+
+  async upsertChatSession(userId: string, body: any) {
+    const sessions = await this.readUserSessions(userId);
+    const nowIso = new Date().toISOString();
+    const id = String(body?.id || `chat-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
+    const existingIdx = sessions.findIndex((s) => s.id === id);
+
+    const incomingMessages = Array.isArray(body?.messages)
+      ? body.messages.slice(-100)
+      : existingIdx >= 0
+        ? sessions[existingIdx].messages
+        : [];
+
+    const record = {
+      id,
+      title: String(body?.title || (existingIdx >= 0 ? sessions[existingIdx].title : 'Cuộc trò chuyện mới')).slice(0, 120),
+      createdAt: existingIdx >= 0 ? sessions[existingIdx].createdAt : body?.createdAt || nowIso,
+      updatedAt: nowIso,
+      messages: incomingMessages,
+    };
+
+    if (existingIdx >= 0) {
+      sessions[existingIdx] = record;
+    } else {
+      sessions.unshift(record);
+    }
+
+    await this.writeUserSessions(userId, sessions);
+    return record;
+  }
+
+  async deleteChatSession(userId: string, sessionId: string) {
+    const sessions = await this.readUserSessions(userId);
+    const next = sessions.filter((s) => s.id !== sessionId);
+    await this.writeUserSessions(userId, next);
+    return { deleted: true, id: sessionId, remaining: next.length };
   }
 }
 

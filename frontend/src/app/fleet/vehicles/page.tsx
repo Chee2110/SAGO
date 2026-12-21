@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -31,67 +32,10 @@ interface VehicleRecord {
   assignedDriver: string;
 }
 
-const INITIAL_VEHICLES: VehicleRecord[] = [
-  {
-    id: "veh-1",
-    plateNo: "51D-889.24",
-    type: "CRANE_TRUCK",
-    typeName: "Xe Cẩu Tự Hành Hino 8 Tấn (Cẩu Unic 5T)",
-    bedLengthM: 6.8,
-    bedWidthM: 2.35,
-    maxPayloadTon: 8.0,
-    fuelNormL100Km: 22.5,
-    inspectionExpiry: "15/08/2026",
-    daysUntilExpiry: 138,
-    status: "ON_TRIP",
-    assignedDriver: "Nguyễn Văn Tài",
-  },
-  {
-    id: "veh-2",
-    plateNo: "51C-412.09",
-    type: "TRAILER_FLATBED",
-    typeName: "Đầu Kéo Hyundai HD1000 + Rơ-moóc Sàn 12.4m",
-    bedLengthM: 12.4,
-    bedWidthM: 2.5,
-    maxPayloadTon: 32.0,
-    fuelNormL100Km: 36.0,
-    inspectionExpiry: "05/04/2026",
-    daysUntilExpiry: 8,
-    status: "AVAILABLE",
-    assignedDriver: "Trần Quốc Tuấn",
-  },
-  {
-    id: "veh-3",
-    plateNo: "61C-551.78",
-    type: "TRUCK_BOX",
-    typeName: "Xe Tải Thùng Kín Isuzu 3.5 Tấn",
-    bedLengthM: 4.3,
-    bedWidthM: 1.95,
-    maxPayloadTon: 3.5,
-    fuelNormL100Km: 13.5,
-    inspectionExpiry: "20/11/2026",
-    daysUntilExpiry: 235,
-    status: "AVAILABLE",
-    assignedDriver: "Lê Minh Hoàng",
-  },
-  {
-    id: "veh-4",
-    plateNo: "50H-192.66",
-    type: "CRANE_TRUCK",
-    typeName: "Xe Cẩu Thaco Auman 15 Tấn",
-    bedLengthM: 8.2,
-    bedWidthM: 2.4,
-    maxPayloadTon: 14.5,
-    fuelNormL100Km: 26.0,
-    inspectionExpiry: "30/03/2026",
-    daysUntilExpiry: 2,
-    status: "MAINTENANCE",
-    assignedDriver: "Phạm Văn Sơn",
-  },
-];
+
 
 export default function FleetVehiclesPage() {
-  const [vehicles, setVehicles] = useState<VehicleRecord[]>(INITIAL_VEHICLES);
+  const [vehicles, setVehicles] = usePgDataset<VehicleRecord>('FLEET_VEHICLES_VEHICLES');
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
 
   useEffect(() => {

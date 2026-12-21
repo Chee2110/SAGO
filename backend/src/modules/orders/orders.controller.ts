@@ -74,8 +74,9 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser('id') userId: string,
+    @CurrentUser('roleCode') roleCode: RoleCode,
   ) {
-    return this.ordersService.updateStatus(id, dto, userId);
+    return this.ordersService.updateStatus(id, dto, userId, roleCode);
   }
 }
 

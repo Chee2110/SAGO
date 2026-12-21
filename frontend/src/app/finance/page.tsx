@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -28,58 +29,7 @@ interface InvoiceRecord {
   statusLabel: string;
 }
 
-const INITIAL_INVOICES: InvoiceRecord[] = [
-  {
-    id: 'INV-2026-1089',
-    partner: 'Công ty Cổ phần Thép Vinasteel Thăng Long',
-    type: 'THU (Bán hàng)',
-    amount: '1.450.000.000 đ',
-    date: '29/10/2026',
-    owner: 'Vũ Thị Mai Anh',
-    status: 'VERIFIED',
-    statusLabel: 'Đã đối soát GTGT',
-  },
-  {
-    id: 'INV-2026-1088',
-    partner: 'Tập đoàn Hòa Phát Window',
-    type: 'THU (Bán hàng)',
-    amount: '890.400.000 đ',
-    date: '29/10/2026',
-    owner: 'Nguyễn Văn A',
-    status: 'VERIFIED',
-    statusLabel: 'Đã hoàn tất',
-  },
-  {
-    id: 'INV-2026-1087',
-    partner: 'Nhà máy Nhôm Xingfa Quảng Đông',
-    type: 'CHI (Mua vật tư)',
-    amount: '620.000.000 đ',
-    date: '28/10/2026',
-    owner: 'Vũ Thị Mai Anh',
-    status: 'CHECKING',
-    statusLabel: 'Đang kiểm tra 3 chiều',
-  },
-  {
-    id: 'INV-2026-1086',
-    partner: 'Công ty Sơn Tĩnh Điện Jotun Việt Nam',
-    type: 'CHI (Mua vật tư)',
-    amount: '215.500.000 đ',
-    date: '28/10/2026',
-    owner: 'Lê Hoàng Nam',
-    status: 'VERIFIED',
-    statusLabel: 'Đã thanh toán UNC',
-  },
-  {
-    id: 'INV-2026-1085',
-    partner: 'Cơ Khí Kết Cấu An Phát',
-    type: 'THU (Bán hàng)',
-    amount: '540.000.000 đ',
-    date: '27/10/2026',
-    owner: 'Nguyễn Văn A',
-    status: 'PENDING',
-    statusLabel: 'Chờ xác nhận POD',
-  },
-];
+
 
 const MONTHLY_FINANCE = [
   { month: 'T5/2026', revenue: 19.4, profit: 2.1 },
@@ -91,7 +41,7 @@ const MONTHLY_FINANCE = [
 ];
 
 export default function FinancePage() {
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>(INITIAL_INVOICES);
+  const [invoices, setInvoices] = usePgDataset<InvoiceRecord>('FINANCE_INVOICES');
   const [filterType, setFilterType] = useState<'ALL' | 'THU' | 'CHI'>('ALL');
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [voucherType, setVoucherType] = useState<'THU (Bán hàng)' | 'CHI (Mua vật tư)'>('THU (Bán hàng)');

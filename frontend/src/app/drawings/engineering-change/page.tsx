@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -29,35 +30,10 @@ interface EcoTicket {
   createdAt: string;
 }
 
-const INITIAL_ECOS: EcoTicket[] = [
-  {
-    id: 'ECO-1',
-    ecoCode: 'ECO-202610-014',
-    drawingCode: 'BV-KC-DAM-I200',
-    oldRev: 'Rev.01',
-    newRev: 'Rev.02',
-    reasonCategory: 'CUSTOMER_CHANGE',
-    reasonDetail: 'Khách hàng Coteccons yêu cầu tăng độ dày bản mã chân cột từ 12mm lên 16mm để tăng chịu lực.',
-    affectedMos: ['MO-202610-041 (Tổ Cắt CNC #01)', 'MO-202610-042 (Tổ Hàn #02)'],
-    shopfloorStatus: 'RUNNING',
-    createdAt: '24/10/2026 11:15',
-  },
-  {
-    id: 'ECO-2',
-    ecoCode: 'ECO-202610-015',
-    drawingCode: 'BV-CK-2026-08',
-    oldRev: 'Rev.01',
-    newRev: 'Rev.02',
-    reasonCategory: 'TOLERANCE_FIX',
-    reasonDetail: 'Điều chỉnh dung sai lắp ghép rãnh then trục C45 Ø80 từ js6 sang k6 và bổ sung vát mép lỗ Ø22.',
-    affectedMos: ['MO-202610-039 (Tổ Tiện Phay CNC)'],
-    shopfloorStatus: 'HOLD_NOTIFIED',
-    createdAt: '24/10/2026 09:30',
-  },
-];
+
 
 export default function EngineeringChangeOrderPage() {
-  const [ecos, setEcos] = useState<EcoTicket[]>(INITIAL_ECOS);
+  const [ecos, setEcos] = usePgDataset<EcoTicket>('DRAWINGS_ENGINEERING_CHANGE_ECOS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

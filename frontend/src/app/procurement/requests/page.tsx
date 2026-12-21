@@ -35,56 +35,10 @@ interface PurchaseRequestItem {
   status: "OPEN_SHORTAGE" | "AGGREGATED_PO";
 }
 
-const INITIAL_PRS: PurchaseRequestItem[] = [
-  {
-    id: "pr-1",
-    prNo: "PR-2026-0412",
-    materialCode: "STL-SS400-5MM",
-    materialName: "Thép tấm cán nóng SS400 dày 5.0mm",
-    grade: "JIS G3101 SS400",
-    spec: "5.0 × 1500 × 6000 mm",
-    shortageKg: 6400,
-    moqTargetKg: 20000,
-    triggeredOrders: ["SO-2026-1082", "SO-2026-1089", "MO-2026-0102"],
-    urgency: "P0_CRITICAL",
-    suggestedVendor: "POSCO Yamato Vina",
-    unitPriceVnd: 16800,
-    status: "OPEN_SHORTAGE",
-  },
-  {
-    id: "pr-2",
-    prNo: "PR-2026-0415",
-    materialCode: "STL-SS400-5MM",
-    materialName: "Thép tấm cán nóng SS400 dày 5.0mm (Nhu cầu dự báo 30 ngày)",
-    grade: "JIS G3101 SS400",
-    spec: "5.0 × 1500 × 6000 mm",
-    shortageKg: 14200,
-    moqTargetKg: 20000,
-    triggeredOrders: ["SO-2026-1102", "SO-2026-1108", "ROP-BUFFER"],
-    urgency: "P1_PLANNED",
-    suggestedVendor: "POSCO Yamato Vina",
-    unitPriceVnd: 16800,
-    status: "OPEN_SHORTAGE",
-  },
-  {
-    id: "pr-3",
-    prNo: "PR-2026-0419",
-    materialCode: "STL-SPCC-1.5MM",
-    materialName: "Thép cuộn cán nguội SPCC-SD dày 1.5mm",
-    grade: "JIS G3141 SPCC",
-    spec: "1.5 × 1250 × Coil",
-    shortageKg: 9500,
-    moqTargetKg: 10000,
-    triggeredOrders: ["MO-2026-0105", "SO-2026-1095"],
-    urgency: "P0_CRITICAL",
-    suggestedVendor: "Formosa Hà Tĩnh (FHS)",
-    unitPriceVnd: 19200,
-    status: "OPEN_SHORTAGE",
-  },
-];
+
 
 export default function ProcurementRequestsPage() {
-  const [prs, setPrs] = useState<PurchaseRequestItem[]>(INITIAL_PRS);
+  const [prs, setPrs] = useState<PurchaseRequestItem[]>([]);
   const [aggregatedBanner, setAggregatedBanner] = useState<string | null>(null);
 
   useEffect(() => {
@@ -106,7 +60,7 @@ export default function ProcurementRequestsPage() {
             unitPriceVnd: 16800,
             status: r.status === "APPROVED" ? "AGGREGATED_PO" : "OPEN_SHORTAGE",
           }));
-          setPrs([...mapped, ...INITIAL_PRS]);
+          setPrs(mapped);
         }
       })
       .catch(() => {});

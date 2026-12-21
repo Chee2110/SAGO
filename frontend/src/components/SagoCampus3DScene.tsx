@@ -1275,7 +1275,7 @@ export default function SagoCampus3DScene({ onSwitchToFleetMap }: SagoCampus3DSc
       {showArrangePanel && (
         <div
           data-interactive="true"
-          className="absolute top-14 left-3 z-30 w-[330px] bg-white/96 backdrop-blur-2xl rounded-2xl border border-slate-200/90 shadow-[0_20px_50px_rgba(15,23,42,0.16)] p-3.5"
+          className="absolute top-14 left-3 z-30 w-[330px] max-w-[calc(100vw-24px)] bg-white/96 backdrop-blur-2xl rounded-2xl border border-slate-200/90 shadow-[0_20px_50px_rgba(15,23,42,0.16)] p-3.5"
         >
           <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
             <div>
@@ -2063,7 +2063,7 @@ export default function SagoCampus3DScene({ onSwitchToFleetMap }: SagoCampus3DSc
                 {isEditingThisRoom && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-1 w-[265px] bg-white/98 backdrop-blur-2xl rounded-2xl border border-sky-200 shadow-[0_20px_50px_rgba(15,23,42,0.28)] p-3 text-left z-50"
+                    className="mt-1 w-[265px] max-w-[calc(100vw-24px)] bg-white/98 backdrop-blur-2xl rounded-2xl border border-sky-200 shadow-[0_20px_50px_rgba(15,23,42,0.28)] p-3 text-left z-50"
                   >
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <div>
@@ -2316,7 +2316,7 @@ export default function SagoCampus3DScene({ onSwitchToFleetMap }: SagoCampus3DSc
       {selectedRoom && (
         <aside
           data-interactive="true"
-          className="absolute top-14 right-3 bottom-4 w-[350px] z-30 bg-white/98 backdrop-blur-2xl rounded-2xl border border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden"
+          className="absolute top-14 right-3 bottom-4 w-[350px] max-w-[calc(100vw-24px)] z-30 bg-white/98 backdrop-blur-2xl rounded-2xl border border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden"
         >
           {(() => {
             const effectiveSelected = getEffectiveRoomInfo(selectedRoom);

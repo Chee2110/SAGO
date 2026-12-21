@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -30,48 +31,11 @@ interface QuoteItem {
   validUntil: string;
 }
 
-const INITIAL_QUOTES: QuoteItem[] = [
-  {
-    id: 'Q-01',
-    quoteCode: 'QUOTE-202610-089',
-    createdAt: '24/10/2026',
-    customerName: 'Công ty Cổ phần Xây dựng Coteccons',
-    templateName: 'Cơ khí Kết cấu Thép & Bản mã CNC',
-    subtotalVnd: 540000000,
-    discountPercent: 4.5,
-    grossMarginPercent: 18.2,
-    status: 'ACCEPTED',
-    validUntil: '31/10/2026',
-  },
-  {
-    id: 'Q-02',
-    quoteCode: 'QUOTE-202610-088',
-    createdAt: '23/10/2026',
-    customerName: 'Tập đoàn Cơ điện & Nhôm kính Hòa Phát Window',
-    templateName: 'Nhôm kính Định hình Xingfa 55',
-    subtotalVnd: 185000000,
-    discountPercent: 3.0,
-    grossMarginPercent: 21.4,
-    status: 'SENT',
-    validUntil: '30/10/2026',
-  },
-  {
-    id: 'Q-03',
-    quoteCode: 'QUOTE-202610-085',
-    createdAt: '21/10/2026',
-    customerName: 'Công ty TNHH Cơ Khí An Phát',
-    templateName: 'Gia công Cắt Laser Tấm & Chấn CNC',
-    subtotalVnd: 92400000,
-    discountPercent: 2.0,
-    grossMarginPercent: 16.5,
-    status: 'DRAFT',
-    validUntil: '28/10/2026',
-  },
-];
+
 
 export default function QuotesManagementPage() {
   const router = useRouter();
-  const [quotes, setQuotes] = useState<QuoteItem[]>(INITIAL_QUOTES);
+  const [quotes, setQuotes] = usePgDataset<QuoteItem>('CRM_QUOTES_QUOTES');
   const [search, setSearch] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 

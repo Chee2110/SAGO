@@ -73,7 +73,7 @@ export default function Header() {
     : 'HANG_HOA';
 
   return (
-    <div className="w-full h-14 px-6 bg-[#F4F6F9] flex items-center justify-end shrink-0 z-20 min-w-0">
+    <div className="w-full h-14 pl-14 pr-3 sm:px-6 lg:pl-6 bg-[#F4F6F9] flex items-center justify-end shrink-0 z-20 min-w-0">
       <div className="inline-flex items-center gap-1 flex-nowrap overflow-x-auto max-w-full bg-white p-1 rounded-full border border-slate-200/90 shadow-xs">
         {PRODUCT_TABS.map((tab) => {
           const isActive = activeTab === tab.id;

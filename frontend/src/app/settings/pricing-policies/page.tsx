@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -29,44 +30,7 @@ interface PriceBookVersion {
   status: 'ACTIVE' | 'SCHEDULED' | 'EXPIRED';
 }
 
-const INITIAL_PRICE_BOOKS: PriceBookVersion[] = [
-  {
-    id: 'PB-01',
-    versionCode: 'PB-2026-Q4-V2',
-    title: 'Biểu giá Thép & Gia công Quý 4/2026 (Áp dụng hiện hành)',
-    effectiveDate: '2026-10-01',
-    expirationDate: '2026-12-31',
-    steelPlatePricePerKg: 22000,
-    xingfaAluPricePerKg: 96000,
-    laserCutPricePerMeter: 15000,
-    cncBendPricePerHit: 5000,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'PB-02',
-    versionCode: 'PB-2027-Q1-V1',
-    title: 'Biểu giá Dự kiến Quý 1/2027 (Tự động kích hoạt 00:00 01/01/2027)',
-    effectiveDate: '2027-01-01',
-    expirationDate: '2027-03-31',
-    steelPlatePricePerKg: 22500,
-    xingfaAluPricePerKg: 98500,
-    laserCutPricePerMeter: 15500,
-    cncBendPricePerHit: 5200,
-    status: 'SCHEDULED',
-  },
-  {
-    id: 'PB-03',
-    versionCode: 'PB-2026-Q3-V1',
-    title: 'Biểu giá Quý 3/2026 (Đã hết hiệu lực - Lưu trữ đối chiếu Snapshot)',
-    effectiveDate: '2026-07-01',
-    expirationDate: '2026-09-30',
-    steelPlatePricePerKg: 20800,
-    xingfaAluPricePerKg: 94000,
-    laserCutPricePerMeter: 14500,
-    cncBendPricePerHit: 4800,
-    status: 'EXPIRED',
-  },
-];
+
 
 export default function PricingPoliciesSettingPage() {
   const [pricingMethod, setPricingMethod] = useState<'GROSS_MARGIN' | 'COGS_MARKUP'>(
@@ -79,7 +43,7 @@ export default function PricingPoliciesSettingPage() {
   );
   const [salesMaxDiscount, setSalesMaxDiscount] = useState(3.0);
   const [managerMaxDiscount, setManagerMaxDiscount] = useState(7.0);
-  const [priceBooks] = useState<PriceBookVersion[]>(INITIAL_PRICE_BOOKS);
+  const [priceBooks] = usePgDataset<PriceBookVersion>('SETTINGS_PRICING_POLICIES_PRICE_BOOKS');
 
   // B5.2: Tiered & Stepped Pricing Simulation
   const [tierMode, setTierMode] = useState<'FLAT_TIER' | 'STEPPED_TIER'>('FLAT_TIER');

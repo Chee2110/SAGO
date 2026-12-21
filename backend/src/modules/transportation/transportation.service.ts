@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { OrderStatus, StopStatus, TripStatus } from '@prisma/client';
+import { OrderStatus, Prisma, StopStatus, TripStatus } from '@prisma/client';
 
 @Injectable()
 export class TransportationService {
@@ -137,6 +137,8 @@ export class TransportationService {
       },
     });
 
+    const alreadyDelivered = stop.status === StopStatus.DELIVERED;
+
     await this.prisma.tripStop.update({
       where: { id: stop.id },
       data: {
@@ -145,9 +147,80 @@ export class TransportationService {
       },
     });
 
-    await this.prisma.order.update({
+    const order = await this.prisma.order.findUnique({
       where: { id: stop.orderId },
-      data: { status: OrderStatus.DELIVERED },
+    });
+
+    if (order) {
+      const cf =
+        order.customFields && typeof order.customFields === 'object' && !Array.isArray(order.customFields)
+          ? { ...(order.customFields as Record<string, unknown>) }
+          : {};
+
+      // Trừ tồn kho thực tế nếu đơn đã giữ hàng trước đó
+      if (cf.stockReservationState === 'RESERVED' && Array.isArray(cf.stockReservation)) {
+        for (const r of cf.stockReservation as Array<{ inventoryItemId: string; qty: number }>) {
+          const stock = await this.prisma.inventoryItem.findUnique({ where: { id: r.inventoryItemId } });
+          if (!stock) continue;
+          const consumeQty = Math.min(Number(stock.reservedQty), Number(r.qty));
+          const physDec = Math.min(Number(stock.physicalQty), consumeQty);
+          if (consumeQty <= 0 && physDec <= 0) continue;
+          await this.prisma.inventoryItem.update({
+            where: { id: stock.id },
+            data: {
+              reservedQty: { decrement: consumeQty },
+              physicalQty: { decrement: physDec },
+            },
+          });
+        }
+        cf.stockReservationState = 'CONSUMED';
+        cf.stockConsumedAt = new Date().toISOString();
+      }
+
+      await this.prisma.order.update({
+        where: { id: order.id },
+        data: {
+          status: OrderStatus.DELIVERED,
+          customFields: cf as Prisma.InputJsonValue,
+        },
+      });
+
+      // Tự động cộng công nợ khách hàng (1 lần duy nhất khi e-POD được nộp lần đầu)
+      if (!alreadyDelivered && order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.COMPLETED) {
+        const unpaidAmount = Math.max(0, Number(order.totalAmount) - Number(order.depositPaid));
+        if (unpaidAmount > 0) {
+          await this.prisma.customer.update({
+            where: { id: order.customerId },
+            data: { currentDebt: { increment: unpaidAmount } },
+          });
+        }
+        await this.prisma.auditLog.create({
+          data: {
+            action: 'AUTO_DEBT_ON_EPOD',
+            resource: 'Order',
+            resourceId: order.id,
+            details: {
+              orderNumber: order.orderNumber,
+              tripStopId: stop.id,
+              unpaidAmount,
+              to: OrderStatus.DELIVERED,
+            },
+          },
+        });
+      }
+    }
+
+    // Tự động cập nhật tiến độ & trạng thái chuyến xe Trip
+    const tripStops = await this.prisma.tripStop.findMany({ where: { tripId: stop.tripId } });
+    const completedCount = tripStops.filter((s) => s.status === StopStatus.DELIVERED).length;
+    const allDone = tripStops.length > 0 && completedCount === tripStops.length;
+    await this.prisma.trip.update({
+      where: { id: stop.tripId },
+      data: {
+        completedStops: completedCount,
+        status: allDone ? TripStatus.ALL_DELIVERED : TripStatus.PARTIALLY_DELIVERED,
+        ...(allDone ? { completedAt: new Date() } : {}),
+      },
     });
 
     return pod;

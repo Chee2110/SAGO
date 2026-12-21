@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { OperationsService } from './operations.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 
 @Controller('api/v1')
 export class OperationsController {
@@ -108,6 +109,50 @@ export class OperationsController {
   @Get('reports/summary')
   async getExecutiveSummary() {
     return this.operationsService.getExecutiveSummary();
+  }
+
+  @Get('datasets')
+  async listDatasets() {
+    return this.operationsService.listDatasets();
+  }
+
+  @Get('datasets/:key')
+  async getDataset(@Param('key') key: string) {
+    return this.operationsService.getDataset(key);
+  }
+
+  @Put('datasets/:key')
+  async putDataset(@Param('key') key: string, @Body() body: any) {
+    return this.operationsService.putDataset(key, body);
+  }
+
+  // Per-user AI chat history (isolated strictly by JWT req.user.id)
+  @UseGuards(JwtAuthGuard)
+  @Get('chat-sessions')
+  async listChatSessions(@Req() req: any) {
+    return this.operationsService.listChatSessions(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('chat-sessions')
+  async saveChatSession(@Req() req: any, @Body() body: any) {
+    return this.operationsService.upsertChatSession(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('chat-sessions/:sessionId')
+  async updateChatSession(
+    @Req() req: any,
+    @Param('sessionId') sessionId: string,
+    @Body() body: any,
+  ) {
+    return this.operationsService.upsertChatSession(req.user.id, { ...body, id: sessionId });
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('chat-sessions/:sessionId')
+  async deleteChatSession(@Req() req: any, @Param('sessionId') sessionId: string) {
+    return this.operationsService.deleteChatSession(req.user.id, sessionId);
   }
 }
 

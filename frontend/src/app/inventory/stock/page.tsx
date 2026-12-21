@@ -35,100 +35,36 @@ interface LotStockLedgerRow {
   qcStatus: 'RELEASED' | 'QUARANTINE_IQC' | 'RESERVED_MO';
 }
 
-const INITIAL_LEDGER: LotStockLedgerRow[] = [
-  {
-    id: 'LOT-01',
-    sku: 'TP-SS400-T10',
-    itemName: 'Thép tấm cán nóng SS400 10×1500×6000mm',
-    lotNo: 'LOT-2610-A01',
-    heatNo: 'HEAT-POSCO-9981',
-    warehouseCode: 'WH-VSIP1 (Bình Dương)',
-    binLocation: 'ZONE-A • RACK-02 • BIN-01',
-    primaryQty: 46,
-    primaryUom: 'Tấm',
-    secondaryWeightKg: 32499,
-    reservedQty: 12,
-    availableQty: 34,
-    agingDays: 14,
-    qcStatus: 'RELEASED',
-  },
-  {
-    id: 'LOT-02',
-    sku: 'TP-Q345B-I200',
-    itemName: 'Thép hình chữ I200×100×5.5×8mm Q345B (Cây 6m)',
-    lotNo: 'LOT-2610-A08',
-    heatNo: 'HEAT-HPG-4412',
-    warehouseCode: 'WH-VSIP1 (Bình Dương)',
-    binLocation: 'ZONE-A • CANTILEVER-04',
-    primaryQty: 85,
-    primaryUom: 'Cây 6m',
-    secondaryWeightKg: 10880,
-    reservedQty: 20,
-    availableQty: 65,
-    agingDays: 9,
-    qcStatus: 'RELEASED',
-  },
-  {
-    id: 'LOT-03',
-    sku: 'ALU-XF55-6M',
-    itemName: 'Thanh nhôm định hình Xingfa hệ 55 6063-T5 dày 2.0mm',
-    lotNo: 'LOT-2609-XF19',
-    heatNo: 'LOT-ALU-QD-881',
-    warehouseCode: 'WH-VSIP1 (Bình Dương)',
-    binLocation: 'ZONE-B • RACK-05 • BIN-03',
-    primaryQty: 140,
-    primaryUom: 'Cây 6m',
-    secondaryWeightKg: 1316,
-    reservedQty: 35,
-    availableQty: 105,
-    agingDays: 42,
-    qcStatus: 'RELEASED',
-  },
-  {
-    id: 'LOT-04',
-    sku: 'STL-SPCC-1.5MM',
-    itemName: 'Thép cuộn cán nguội SPCC-SD 1.5×1250mm',
-    lotNo: 'COIL-2611-F04',
-    heatNo: 'HEAT-FHS-7720',
-    warehouseCode: 'WH-BIENHOA (Đồng Nai)',
-    binLocation: 'ZONE-C • COIL-CRADLE-02',
-    primaryQty: 3,
-    primaryUom: 'Cuộn',
-    secondaryWeightKg: 14850,
-    reservedQty: 0,
-    availableQty: 3,
-    agingDays: 2,
-    qcStatus: 'QUARANTINE_IQC',
-  },
-];
+
 
 export default function DetailedDualUomStockLedgerPage() {
-  const [ledger, setLedger] = useState<LotStockLedgerRow[]>(INITIAL_LEDGER);
+  const [ledger, setLedger] = useState<LotStockLedgerRow[]>([]);
   const [search, setSearch] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('ALL');
-  const [selectedLot, setSelectedLot] = useState<LotStockLedgerRow>(INITIAL_LEDGER[0]);
+  const [selectedLot, setSelectedLot] = useState<LotStockLedgerRow | null>(null);
 
   useEffect(() => {
     apiFetch<any[]>('/inventory')
       .then((res) => {
         if (Array.isArray(res) && res.length > 0) {
-          const mapped: LotStockLedgerRow[] = res.slice(0, 6).map((inv, idx) => ({
+          const mapped: LotStockLedgerRow[] = res.map((inv, idx) => ({
             id: inv.id || `LOT-DB-${idx}`,
             sku: inv.item?.sku || `SKU-2026-${idx + 1}`,
-            itemName: inv.item?.name || 'Vật tư kim loại tồn kho Dual UoM',
-            lotNo: inv.lotNumber || `LOT-2611-0${idx + 1}`,
-            heatNo: inv.heatNumber || `HEAT-MILL-90${idx}`,
-            warehouseCode: inv.warehouse?.name || 'WH-VSIP1 (Bình Dương)',
-            binLocation: inv.binLocation || `ZONE-A • RACK-0${idx + 1}`,
-            primaryQty: Number(inv.qtyOnHand || 50),
-            primaryUom: inv.item?.baseUom || 'Tấm',
-            secondaryWeightKg: Number(inv.weightKg || 12500),
-            reservedQty: Number(inv.qtyReserved || 10),
-            availableQty: Math.max(0, Number(inv.qtyOnHand || 50) - Number(inv.qtyReserved || 10)),
-            agingDays: 12 + idx * 5,
+            itemName: inv.item?.name || 'Vật tư tồn kho',
+            lotNo: inv.lotNumber || `LOT-2612-${idx + 1}`,
+            heatNo: inv.batchNumber || `BATCH-${idx + 1}`,
+            warehouseCode: inv.warehouseCode || 'WH-MAIN',
+            binLocation: inv.binLocation || `K-${idx + 1}-A1`,
+            primaryQty: Number(inv.physicalQty ?? inv.qtyOnHand ?? 0),
+            primaryUom: inv.item?.primaryUom || 'Chiếc',
+            secondaryWeightKg: Number(inv.physicalQty ?? 0),
+            reservedQty: Number(inv.reservedQty ?? inv.qtyReserved ?? 0),
+            availableQty: Number(inv.availableQty ?? 0),
+            agingDays: 5 + idx * 3,
             qcStatus: 'RELEASED',
           }));
-          setLedger([...mapped, ...INITIAL_LEDGER]);
+          setLedger(mapped);
+          setSelectedLot(mapped[0] || null);
         }
       })
       .catch(() => {});
@@ -279,7 +215,7 @@ export default function DetailedDualUomStockLedgerPage() {
                   key={row.id}
                   onClick={() => setSelectedLot(row)}
                   className={`hover:bg-rose-50/40 cursor-pointer transition ${
-                    selectedLot.id === row.id ? 'bg-rose-50/60' : ''
+                    selectedLot?.id === row.id ? 'bg-rose-50/60' : ''
                   }`}
                 >
                   <td className="p-3">

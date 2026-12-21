@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -43,199 +44,10 @@ interface IndustryTemplate {
   columns: DynamicColumnSpec[];
 }
 
-const INITIAL_TEMPLATES: IndustryTemplate[] = [
-  {
-    id: 'TPL-STEEL',
-    code: 'CPQ-STRUCT-STEEL-V2',
-    industryName: '1. Cơ khí Kết cấu Thép & Bản mã CNC',
-    description:
-      'Mẫu dự toán chuyên dụng cho dầm chữ I/H, vì kèo nhà xưởng và bản mã cắt Plasma/Laser.',
-    costGroups: [
-      { id: 'CG-1', name: 'Nhóm I: Dự trù phôi nguyên vật liệu chính (Thép tấm / Thép hình)', enabled: true, scrapMode: 'DUAL_UOM_WEIGHT' },
-      { id: 'CG-2', name: 'Nhóm II: Chi phí Gia công & Chế tạo (Cắt, Uốn, Đột — Tách phí Setup)', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-3', name: 'Nhóm III: Xử lý bề mặt (Sơn tĩnh điện / Mạ kẽm nhúng nóng)', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-4', name: 'Nhóm IV: Phụ kiện & Vật tư phụ (BOM cấp 2: Bu-lông, đai ốc)', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-5', name: 'Nhóm V: Nhân công trực tiếp & Đóng gói bảo vệ', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-6', name: 'Nhóm VI: Dịch vụ gia công Thuê ngoài (Outsource / Thầu phụ)', enabled: true, scrapMode: 'FIXED_QTY' },
-    ],
-    columns: [
-      {
-        id: 'COL-01',
-        label: 'Mã Vật tư Kho (SKU)',
-        fieldKey: 'material_id',
-        dataType: 'CATALOG_SELECTOR',
-        uom: 'Tấm / Cây',
-        defaultValue: 'TP-SS400-T10',
-        validationRule: 'Bắt buộc nhập (Is Required)',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Luôn hiển thị',
-        isSetupFeeSeparate: false,
-      },
-      {
-        id: 'COL-02',
-        label: 'Chiều dài cắt (mm)',
-        fieldKey: 'cut_length',
-        dataType: 'NUMBER',
-        uom: 'mm',
-        defaultValue: '2000',
-        validationRule: 'Min: 10, Max: 12000, Required',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Khi Loại SP == CUSTOM_MTO',
-        isSetupFeeSeparate: false,
-      },
-      {
-        id: 'COL-03',
-        label: 'Khối lượng phôi (Kg)',
-        fieldKey: 'plate_weight',
-        dataType: 'FORMULA',
-        uom: 'Kg (Dual UoM)',
-        defaultValue: '(L * W * T * 7.85) / 1000000',
-        validationRule: 'Min: 0.01',
-        editablePermission: 'AUTO_LOCKED',
-        visibilityRule: 'Khi Loại SP == CUSTOM_MTO',
-        isSetupFeeSeparate: false,
-      },
-      {
-        id: 'COL-04',
-        label: 'Phí Setup Lô cố định',
-        fieldKey: 'fixed_setup_cost',
-        dataType: 'CURRENCY',
-        uom: 'VNĐ / Lô',
-        defaultValue: '200,000',
-        validationRule: 'Min: 0',
-        editablePermission: 'ADMIN_ONLY',
-        visibilityRule: 'Tách riêng khỏi đơn giá biến đổi',
-        isSetupFeeSeparate: true,
-      },
-      {
-        id: 'COL-05',
-        label: 'Đơn giá vật tư (/Kg)',
-        fieldKey: 'unit_cost',
-        dataType: 'CURRENCY',
-        uom: 'VNĐ / Kg',
-        defaultValue: 'LOOKUP_PRICE(material_id, qty, tier)',
-        validationRule: 'Min: 1000, Required',
-        editablePermission: 'ADMIN_ONLY',
-        visibilityRule: 'Luôn hiển thị',
-        isSetupFeeSeparate: false,
-      },
-      {
-        id: 'COL-06',
-        label: 'Có uốn định hình CNC',
-        fieldKey: 'has_bending',
-        dataType: 'BOOLEAN',
-        uom: 'Đúng/Sai',
-        defaultValue: 'TRUE',
-        validationRule: 'Boolean Flag',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Kích hoạt B5.1 mở bảng Gia công uốn',
-        isSetupFeeSeparate: false,
-      },
-    ],
-  },
-  {
-    id: 'TPL-ALU',
-    code: 'CPQ-XINGFA-ALU-V2',
-    industryName: '2. Nhôm kính Định hình (Khung nhôm 6063-T5 & Cửa Xingfa)',
-    description:
-      'Dự toán thanh nhôm định hình 6063-T5 (ĐVT gốc: Mét ➔ Quy đổi Cây 6m), kính cường lực và bộ phụ kiện đồng bộ.',
-    costGroups: [
-      { id: 'CG-1', name: 'Nhóm I: Dự trù thanh nhôm định hình (Quy đổi Mét ➔ Cây 6m)', enabled: true, scrapMode: 'DUAL_UOM_WEIGHT' },
-      { id: 'CG-2', name: 'Nhóm II: Gia công Cắt, Phay đố & Uốn vòm (Tách phí Setup)', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-3', name: 'Nhóm III: Sơn tĩnh điện PVDF / Anodize bề mặt', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-4', name: 'Nhóm IV: Phụ kiện đồng bộ BOM cấp 2 (Ke góc, Gioăng EPDM, Ốc vít)', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-5', name: 'Nhóm V: Nhân công lắp ráp & Kiểm định', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-6', name: 'Nhóm VI: Chi phí gia công Thuê ngoài', enabled: true, scrapMode: 'FIXED_QTY' },
-    ],
-    columns: [
-      {
-        id: 'COL-A1',
-        label: 'Hệ Nhôm Định hình',
-        fieldKey: 'alu_profile_id',
-        dataType: 'CATALOG_SELECTOR',
-        uom: 'Cây 6m',
-        defaultValue: 'ALU-6063-T5',
-        validationRule: 'Required',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Luôn hiển thị',
-        isSetupFeeSeparate: false,
-      },
-      {
-        id: 'COL-A2',
-        label: 'Số cây nguyên (Quy đổi 6m)',
-        fieldKey: 'bar_count_6m',
-        dataType: 'FORMULA',
-        uom: 'Cây 6m',
-        defaultValue: 'CEIL((qty * length_m * (1 + waste/100)) / 6)',
-        validationRule: 'Integer ≥ 1',
-        editablePermission: 'AUTO_LOCKED',
-        visibilityRule: 'Luôn hiển thị',
-        isSetupFeeSeparate: false,
-      },
-    ],
-  },
-  {
-    id: 'TPL-LASER',
-    code: 'CPQ-LASER-SHEET-V2',
-    industryName: '3. Gia công Cắt Laser Tấm & Chấn Định hình CNC',
-    description:
-      'Tính giá tự động theo tổng chu vi đường cắt (mm), số điểm mồi lửa (piercing) và số nhát chấn CNC.',
-    costGroups: [
-      { id: 'CG-1', name: 'Nhóm I: Phôi thép tấm / Inox SUS304 nguyên tấm', enabled: true, scrapMode: 'DUAL_UOM_WEIGHT' },
-      { id: 'CG-2', name: 'Nhóm II: Chi phí Cắt Laser Fiber & Chấn CNC', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-3', name: 'Nhóm III: Đánh bóng Hairline / Sơn tĩnh điện', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-4', name: 'Nhóm IV: Tán rút / Đinh hàn PEM Fasteners', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-5', name: 'Nhóm V: Quấn màng PE chống trầy', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-6', name: 'Nhóm VI: Thầu phụ ngoài', enabled: false, scrapMode: 'FIXED_QTY' },
-    ],
-    columns: [
-      {
-        id: 'COL-L1',
-        label: 'Chu vi Đường cắt Laser',
-        fieldKey: 'cut_perimeter_mm',
-        dataType: 'NUMBER',
-        uom: 'mm',
-        defaultValue: '2400',
-        validationRule: 'Min: 10, Required',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Khi có công đoạn LASER_CUT',
-        isSetupFeeSeparate: false,
-      },
-    ],
-  },
-  {
-    id: 'TPL-PACKAGING',
-    code: 'CPQ-PACK-FURN-V2',
-    industryName: '4. Bao bì Đóng gói & Nội thất Công nghiệp (Pallet / Thùng Kiện)',
-    description:
-      'Mẫu dự toán cho khung pallet thép/gỗ xuất khẩu, thùng kiện đóng gói máy móc và nội thất kim loại.',
-    costGroups: [
-      { id: 'CG-1', name: 'Nhóm I: Vật tư khung thép hộp / Ván tiêu chuẩn ISPM 15', enabled: true, scrapMode: 'DUAL_UOM_WEIGHT' },
-      { id: 'CG-2', name: 'Nhóm II: Gia công cắt, hàn khung & dập bản lề', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-3', name: 'Nhóm III: Sơn tĩnh điện / Hun trùng khử khuẩn', enabled: true, scrapMode: 'PERCENT_AREA' },
-      { id: 'CG-4', name: 'Nhóm IV: Phụ kiện khóa gài, màng co nhiệt, túi hút ẩm', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-5', name: 'Nhóm V: Nhân công đóng kiện tại xưởng', enabled: true, scrapMode: 'FIXED_QTY' },
-      { id: 'CG-6', name: 'Nhóm VI: Thuê ngoài kiểm định tải trọng', enabled: false, scrapMode: 'FIXED_QTY' },
-    ],
-    columns: [
-      {
-        id: 'COL-P1',
-        label: 'Tải trọng chịu lực thiết kế',
-        fieldKey: 'dynamic_load_kg',
-        dataType: 'NUMBER',
-        uom: 'Kg',
-        defaultValue: '2000',
-        validationRule: 'Min: 100, Max: 10000',
-        editablePermission: 'ALL_USERS',
-        visibilityRule: 'Luôn hiển thị',
-        isSetupFeeSeparate: false,
-      },
-    ],
-  },
-];
+
 
 export default function CpqTemplatesSettingPage() {
-  const [templates, setTemplates] = useState<IndustryTemplate[]>(INITIAL_TEMPLATES);
+  const [templates, setTemplates] = usePgDataset<IndustryTemplate>('SETTINGS_CPQ_TEMPLATES_TEMPLATES');
   const [selectedTplId, setSelectedTplId] = useState<string>('TPL-STEEL');
 
   // Form thêm cột mới với đầy đủ thuộc tính B3 (Trang 11 SETTING_CUSTOMIZE.pdf)
@@ -354,6 +166,14 @@ export default function CpqTemplatesSettingPage() {
     setToastMsg(`Đã thêm cột động "${newColLabel}" (B3 Schema) vào mẫu ${activeTemplate.code}!`);
     setTimeout(() => setToastMsg(null), 3500);
   };
+
+  if (!activeTemplate) {
+    return (
+      <div className="p-8 text-center text-xs font-medium text-slate-500">
+        Đang tải mẫu dự toán từ PostgreSQL...
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-[1680px] mx-auto">

@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -24,53 +25,10 @@ const MACHINES_LIST = [
   { code: 'POWDER-COAT-01', name: 'Tổ Sơn • Buồng Sơn Tĩnh điện' },
 ];
 
-const INITIAL_JOBS: GanttJobBlock[] = [
-  {
-    id: 'GJ-01',
-    moCode: 'MO-202610-041',
-    title: 'Bản mã chân cột 16mm (120 tấm)',
-    machineCode: 'CNC-LASER-01',
-    shiftSlot: 'CA_1_SANG',
-    durationHours: 6,
-  },
-  {
-    id: 'GJ-02',
-    moCode: 'MO-202610-042',
-    title: 'Gân tăng cứng SS400 (480 miếng)',
-    machineCode: 'CNC-LASER-02',
-    shiftSlot: 'CA_1_SANG',
-    durationHours: 5,
-  },
-  {
-    id: 'GJ-03',
-    moCode: 'MO-202610-043',
-    title: 'Mặt bích tròn Ø300 (Quá tải khuôn gá)',
-    machineCode: 'PRESS-AMADA-M03',
-    shiftSlot: 'CA_2_CHIEU',
-    durationHours: 8,
-    hasConflict: true,
-    conflictMsg: 'Xung đột: Trùng lịch thay cối khuôn V16 của lệnh MO-044!',
-  },
-  {
-    id: 'GJ-04',
-    moCode: 'MO-202610-039',
-    title: 'Hàn kết cấu dầm chữ I200 (20 cây)',
-    machineCode: 'ROBOT-WELD-01',
-    shiftSlot: 'CA_2_CHIEU',
-    durationHours: 7,
-  },
-  {
-    id: 'GJ-05',
-    moCode: 'MO-202610-038',
-    title: 'Sơn tĩnh điện nhôm Xingfa 55',
-    machineCode: 'POWDER-COAT-01',
-    shiftSlot: 'CA_3_DEM',
-    durationHours: 6,
-  },
-];
+
 
 export default function GanttMachineDispatcherPage() {
-  const [jobs, setJobs] = useState<GanttJobBlock[]>(INITIAL_JOBS);
+  const [jobs, setJobs] = usePgDataset<GanttJobBlock>('MANUFACTURING_DISPATCHER_JOBS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -29,39 +30,10 @@ interface ThreeWayMatchRow {
   reason: string;
 }
 
-const INITIAL_MATCHES: ThreeWayMatchRow[] = [
-  {
-    id: "m-1",
-    invoiceNo: "VAT-0089412",
-    vendor: "Tập đoàn Hòa Phát (HPG)",
-    poNo: "PO-2026-0805",
-    grnNo: "GRN-2026-0318",
-    poWeightKg: 12400,
-    grnActualWeightKg: 12410,
-    invoiceBilledWeightKg: 12410,
-    poUnitPrice: 18500,
-    invoiceUnitPrice: 18500,
-    status: "MATCHED_100",
-    reason: "Khớp 100% giữa Đơn giá PO và Trọng lượng cân thực tế tại Phiếu nhập kho GRN",
-  },
-  {
-    id: "m-2",
-    invoiceNo: "VAT-0051209",
-    vendor: "Công ty Thép Thương mại Nam Á",
-    poNo: "PO-2026-0812",
-    grnNo: "GRN-2026-0321",
-    poWeightKg: 8000,
-    grnActualWeightKg: 7620,
-    invoiceBilledWeightKg: 8000,
-    poUnitPrice: 17200,
-    invoiceUnitPrice: 17600,
-    status: "BLOCKED_DISCREPANCY",
-    reason: "Lệch +380 Kg so với cân thực tế tại kho GRN & Đơn giá hóa đơn cao hơn PO (+400 ₫/Kg)!",
-  },
-];
+
 
 export default function ThreeWayOcrMatchingPage() {
-  const [rows, setRows] = useState<ThreeWayMatchRow[]>(INITIAL_MATCHES);
+  const [rows, setRows] = usePgDataset<ThreeWayMatchRow>('PROCUREMENT_OCR_MATCHING_MATCHES');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

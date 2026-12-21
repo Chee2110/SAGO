@@ -30,35 +30,10 @@ interface RmaTicket {
   creditAmountVnd: number;
 }
 
-const INITIAL_RMAS: RmaTicket[] = [
-  {
-    id: "rma-1",
-    rmaNo: "RMA-2026-0019",
-    customer: "Công ty Cơ điện Lạnh REE",
-    soRef: "SO-2026-1041",
-    sku: "Vỏ tủ điện ngoài trời IP65 (Trầy sơn do va quệt lúc hạ cẩu)",
-    returnedQty: 3,
-    issueDesc: "Xước lớp sơn tĩnh điện cánh cửa tủ, kết cấu thép bên trong còn nguyên vẹn",
-    disposition: "PENDING_QC",
-    creditMemoNo: null,
-    creditAmountVnd: 13500000,
-  },
-  {
-    id: "rma-2",
-    rmaNo: "RMA-2026-0014",
-    customer: "Nhà máy Kết cấu Thép Đại Dũng",
-    soRef: "SO-2026-1018",
-    sku: "Bản mã liên kết dầm I300 SS400",
-    returnedQty: 12,
-    issueDesc: "Đột lệch tâm lỗ bulong M20 do sai gốc tọa độ phôi",
-    disposition: "SCRAP_RECYCLE",
-    creditMemoNo: "CM-2026-0088",
-    creditAmountVnd: 8400000,
-  },
-];
+
 
 export default function RmaReverseLogisticsPortalPage() {
-  const [rmas, setRmas] = useState<RmaTicket[]>(INITIAL_RMAS);
+  const [rmas, setRmas] = useState<RmaTicket[]>([]);
 
   useEffect(() => {
     apiFetch<any[]>("/reverse-logistics/rma")
@@ -76,7 +51,7 @@ export default function RmaReverseLogisticsPortalPage() {
             creditMemoNo: null,
             creditAmountVnd: Number(r.refundAmount || 9500000),
           }));
-          setRmas([...mapped, ...INITIAL_RMAS]);
+          setRmas(mapped);
         }
       })
       .catch(() => {});

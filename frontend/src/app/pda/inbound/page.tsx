@@ -1,4 +1,5 @@
-﻿'use client';
+'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -31,39 +32,10 @@ interface InboundTask {
   status: 'WAITING_SCAN' | 'WEIGHED' | 'PUTAWAY_DONE';
 }
 
-const INITIAL_TASKS: InboundTask[] = [
-  {
-    id: 'GRN-01',
-    grnCode: 'GRN-2026-0108',
-    poCode: 'PO-2026-089',
-    supplierName: 'Nhà máy Thép Hòa Phát Dung Quất',
-    sku: 'TP-SS400-T10',
-    itemName: 'Thép tấm cán nóng SS400 dày 10mm (1500×6000)',
-    expectedPrimaryQty: 20,
-    primaryUom: 'Tấm',
-    expectedWeightKg: 14130,
-    suggestedBin: 'KHO-A-01-01 (Kệ Tải Trọng Nặng Tầng 1)',
-    lotNumber: 'LOT-20261106-HP01',
-    status: 'WAITING_SCAN',
-  },
-  {
-    id: 'GRN-02',
-    grnCode: 'GRN-2026-0109',
-    poCode: 'PO-2026-092',
-    supplierName: 'Nhôm Đông Á (Aluminum Profile)',
-    sku: 'ALU-6063-T5',
-    itemName: 'Thanh nhôm định hình Hệ 65 Anodized Champagne (Dài 6m)',
-    expectedPrimaryQty: 150,
-    primaryUom: 'Cây',
-    expectedWeightKg: 1305,
-    suggestedBin: 'KHO-A-02-03 (Kệ Thanh Dài Cantilever)',
-    lotNumber: 'LOT-20261106-DA02',
-    status: 'WAITING_SCAN',
-  },
-];
+
 
 export default function PdaInboundPutawayPage() {
-  const [tasks, setTasks] = useState<InboundTask[]>(INITIAL_TASKS);
+  const [tasks, setTasks] = usePgDataset<InboundTask>('PDA_INBOUND_TASKS');
   const [activeTaskId, setActiveTaskId] = useState<string>('GRN-01');
   const [scannedBarcode, setScannedBarcode] = useState<string>('LOT-20261106-HP01');
   const [actualPrimaryQty, setActualPrimaryQty] = useState<number>(20);
@@ -84,7 +56,7 @@ export default function PdaInboundPutawayPage() {
   }, []);
 
   const weightVariancePct =
-    activeTask.expectedWeightKg > 0
+    activeTask && activeTask.expectedWeightKg > 0
       ? (((actualWeightKg - activeTask.expectedWeightKg) / activeTask.expectedWeightKg) * 100).toFixed(2)
       : '0.00';
 
@@ -140,6 +112,14 @@ export default function PdaInboundPutawayPage() {
       `,
     );
   };
+
+  if (!activeTask) {
+    return (
+      <div className="p-8 text-center text-xs font-medium text-slate-500">
+        Đang tải dữ liệu từ PostgreSQL...
+      </div>
+    );
+  }
 
   return (
     <div className="p-5 max-w-5xl mx-auto space-y-5">

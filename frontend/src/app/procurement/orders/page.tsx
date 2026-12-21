@@ -29,44 +29,10 @@ interface PurchaseOrderRecord {
   status: "PENDING_CEO" | "SENT_TO_VENDOR" | "RECEIVED_100";
 }
 
-const INITIAL_POS: PurchaseOrderRecord[] = [
-  {
-    id: "po-1",
-    poNo: "PO-2026-0824",
-    vendor: "POSCO Yamato Vina",
-    itemsSummary: "Thép tấm cán nóng SS400 5.0×1500×6000mm (Gom 2 PR đạt MOQ)",
-    totalWeightKg: 20600,
-    totalAmountVnd: 346080000,
-    promisedDate: "30/03/2026",
-    inboundProgress: "0% (Chờ duyệt gửi NCC)",
-    status: "PENDING_CEO",
-  },
-  {
-    id: "po-2",
-    poNo: "PO-2026-0819",
-    vendor: "Formosa Hà Tĩnh (FHS)",
-    itemsSummary: "Thép cuộn cán nguội SPCC-SD 1.5×1250mm",
-    totalWeightKg: 15000,
-    totalAmountVnd: 288000000,
-    promisedDate: "29/03/2026",
-    inboundProgress: "Đã nhập 10,000 / 15,000 Kg (67%)",
-    status: "SENT_TO_VENDOR",
-  },
-  {
-    id: "po-3",
-    poNo: "PO-2026-0805",
-    vendor: "Tập đoàn Hòa Phát (HPG)",
-    itemsSummary: "Thép ống hộp mạ kẽm 50×100×2.0mm",
-    totalWeightKg: 12400,
-    totalAmountVnd: 229400000,
-    promisedDate: "25/03/2026",
-    inboundProgress: "Đã nhập kho đủ 100% (GRN-2026-0318)",
-    status: "RECEIVED_100",
-  },
-];
+
 
 export default function PurchaseOrdersHubPage() {
-  const [orders, setOrders] = useState<PurchaseOrderRecord[]>(INITIAL_POS);
+  const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
 
   useEffect(() => {
     apiFetch<any[]>("/procurement/orders")
@@ -83,7 +49,7 @@ export default function PurchaseOrdersHubPage() {
             inboundProgress: r.status === "APPROVED" ? "Đã gửi NCC" : "Chờ duyệt gửi NCC",
             status: r.status === "APPROVED" ? "SENT_TO_VENDOR" : "PENDING_CEO",
           }));
-          setOrders([...mapped, ...INITIAL_POS]);
+          setOrders(mapped);
         }
       })
       .catch(() => {});

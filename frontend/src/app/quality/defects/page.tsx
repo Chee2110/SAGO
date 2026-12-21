@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -29,37 +30,10 @@ interface NcrRecord {
   status: "OPEN" | "CAPA_VERIFIED" | "CLOSED";
 }
 
-const INITIAL_NCRS: NcrRecord[] = [
-  {
-    id: "ncr-1",
-    ncrNo: "NCR-2026-0041",
-    moRef: "MO-2026-0105",
-    sku: "Khung gá servo CNC 6061-T6",
-    defectCode: "DEF-CNC-02",
-    defectDesc: "Lỗ doa Ø25H7 vượt dung sai +0.014mm",
-    qtyFailed: 2,
-    rootCause5Why: "Mòn mảnh dao doa Carbide sau 850 lỗ gia công liên tục chưa bù trừ Wear Offset",
-    disposition: "SCRAP",
-    capaAction: "Cài đặt giới hạn tuổi thọ dao 600 lỗ trên máy Phay CNC Haas & tự động tạo lệnh bù MO",
-    status: "OPEN",
-  },
-  {
-    id: "ncr-2",
-    ncrNo: "NCR-2026-0038",
-    moRef: "MO-2026-0099",
-    sku: "Cánh tủ điện ngoài trời IP65",
-    defectCode: "DEF-COAT-05",
-    defectDesc: "Rỗ bề mặt sơn tĩnh điện RAL 7035",
-    qtyFailed: 5,
-    rootCause5Why: "Nhiệt độ bể tẩy dầu giảm xuống 42°C (chuẩn 55-60°C) làm sót vết dầu dập",
-    disposition: "REWORK",
-    capaAction: "Xả nhám & sơn lại 5 cánh tủ; bổ sung quy trình KTV kiểm tra & ghi nhật ký nhiệt độ bể tẩy dầu đầu mỗi ca",
-    status: "CAPA_VERIFIED",
-  },
-];
+
 
 export default function DefectsNcrCapaPage() {
-  const [ncrs, setNcrs] = useState<NcrRecord[]>(INITIAL_NCRS);
+  const [ncrs, setNcrs] = usePgDataset<NcrRecord>('QUALITY_DEFECTS_NCRS');
 
   useEffect(() => {
     apiFetch<{ valueJson?: NcrRecord[] }>("/pricing-cpq/settings/QA_NCR_CAPA_LIST")

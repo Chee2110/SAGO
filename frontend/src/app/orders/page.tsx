@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '../../lib/api';
 import { emitDeptActivity } from '@/lib/deptActivityBus';
 import {
@@ -20,7 +20,9 @@ import {
   DollarSign,
   MapPin,
   CheckCircle2,
-  Boxes,
+  XCircle,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface OrderItem {
@@ -69,21 +71,51 @@ const STATUS_BADGES: Record<string, { label: string; className: string; hex: str
   CANCELLED: { label: 'Đã hủy đơn', className: 'bg-rose-50 text-rose-700 border-rose-300', hex: '#F43F5E' },
 };
 
+const VALID_ORDER_TRANSITIONS: Record<string, string[]> = {
+  DRAFT: ['PENDING_REVIEW', 'CANCELLED'],
+  PENDING_REVIEW: ['CONFIRMED', 'DRAFT', 'CANCELLED'],
+  CONFIRMED: ['STOCK_CHECKING', 'IN_PRODUCTION', 'CANCELLED'],
+  STOCK_CHECKING: ['IN_PRODUCTION', 'STAGED_FOR_DELIVERY', 'CANCELLED'],
+  IN_PRODUCTION: ['PRODUCED', 'CANCELLED'],
+  PRODUCED: ['STAGED_FOR_DELIVERY'],
+  STAGED_FOR_DELIVERY: ['IN_TRANSIT', 'CANCELLED'],
+  IN_TRANSIT: ['DELIVERED', 'DELIVERY_FAILED'],
+  DELIVERY_FAILED: ['STAGED_FOR_DELIVERY', 'CANCELLED'],
+  DELIVERED: ['COMPLETED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
 // Không còn dữ liệu giả offline; luôn hiển thị đúng dữ liệu thật từ PostgreSQL.
 
-export default function OrdersListPage() {
+function OrdersListContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialStatusParam = searchParams.get('status') || '';
+
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(initialStatusParam);
   const [channelFilter, setChannelFilter] = useState<'ALL' | 'B2B' | 'B2C' | 'ECOMMERCE'>('ALL');
   const [stockFilter, setStockFilter] = useState<'ALL' | 'ENOUGH' | 'SHORTAGE' | 'RESERVED'>('ALL');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [batchBanner, setBatchBanner] = useState<string | null>(null);
+  const [batchBanner, setBatchBanner] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [reasonModal, setReasonModal] = useState<{
+    order: OrderItem;
+    targetStatus: string;
+    reason: string;
+  } | null>(null);
   const [total, setTotal] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 12;
+
+  useEffect(() => {
+    const urlStatus = searchParams.get('status') || '';
+    setStatusFilter((prev) => (prev !== urlStatus ? urlStatus : prev));
+  }, [searchParams]);
 
   const getOrderChannel = (ord: OrderItem): 'B2B' | 'B2C' | 'ECOMMERCE' => {
     const code = ord.orderNumber.toUpperCase();
@@ -215,19 +247,124 @@ export default function OrdersListPage() {
     }
   };
 
-  const handleBatchApprove = () => {
-    setOrders((prev) =>
-      prev.map((o) => (selectedIds.includes(o.id) ? { ...o, status: 'CONFIRMED' } : o)),
+  const performStatusUpdate = async (order: OrderItem, nextStatus: string, reason?: string) => {
+    setUpdatingId(order.id);
+    setBatchBanner(null);
+    try {
+      const updated = await apiFetch<OrderItem>(`/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus, reason: reason || undefined }),
+      });
+
+      setOrders((prev) => {
+        const nextList = prev.map((o) =>
+          o.id === order.id ? { ...o, status: updated?.status || nextStatus } : o,
+        );
+        return statusFilter ? nextList.filter((o) => o.status === statusFilter) : nextList;
+      });
+
+      const fromLabel = STATUS_BADGES[order.status]?.label || order.status;
+      const toLabel = STATUS_BADGES[nextStatus]?.label || nextStatus;
+      setBatchBanner({
+        type: 'success',
+        text: `Đã cập nhật đơn ${order.orderNumber}: ${fromLabel} → ${toLabel} (đã lưu PostgreSQL).`,
+      });
+      emitDeptActivity({
+        roomCode: 'PHONG_KINH_DOANH',
+        deptName: 'Trung tâm Điều hành Đơn hàng (OMS)',
+        categoryLabel: 'CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG',
+        title: `Đơn ${order.orderNumber}: ${fromLabel} → ${toLabel}`,
+        accentColor: STATUS_BADGES[nextStatus]?.hex || '#0284C7',
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không thể cập nhật trạng thái đơn hàng.';
+      setBatchBanner({
+        type: 'error',
+        text: `Lỗi đổi trạng thái đơn ${order.orderNumber}: ${msg}`,
+      });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const requestStatusChange = (order: OrderItem, nextStatus: string) => {
+    if (!nextStatus || nextStatus === order.status) return;
+    if (nextStatus === 'CANCELLED' || (order.status === 'PENDING_REVIEW' && nextStatus === 'DRAFT')) {
+      setReasonModal({
+        order,
+        targetStatus: nextStatus,
+        reason:
+          nextStatus === 'DRAFT'
+            ? 'Cần kiểm tra lại giá / chiết khấu trước khi duyệt.'
+            : 'Khách hàng yêu cầu hủy đơn.',
+      });
+      return;
+    }
+    performStatusUpdate(order, nextStatus);
+  };
+
+  const handleBatchApprove = async () => {
+    const selectedOrders = orders.filter((o) => selectedIds.includes(o.id));
+    const eligible = selectedOrders.filter((o) => o.status === 'PENDING_REVIEW');
+    const skippedCount = selectedOrders.length - eligible.length;
+
+    if (eligible.length === 0) {
+      setBatchBanner({
+        type: 'warning',
+        text: `Không có đơn nào ở trạng thái "Chờ phê duyệt" trong ${selectedOrders.length} đơn đã chọn.`,
+      });
+      return;
+    }
+
+    setBatchBusy(true);
+    setBatchBanner(null);
+    const results = await Promise.allSettled(
+      eligible.map((ord) =>
+        apiFetch<OrderItem>(`/orders/${ord.id}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'CONFIRMED',
+            reason: 'Phê duyệt nhanh hàng loạt từ bảng danh sách đơn hàng',
+          }),
+        }),
+      ),
     );
-    setBatchBanner(`Đã phê duyệt nhanh & khóa giữ kho cho ${selectedIds.length} đơn hàng được chọn!`);
-    emitDeptActivity({
-      roomCode: 'PHONG_KINH_DOANH',
-      deptName: 'Trung tâm Điều hành Đơn hàng (OMS)',
-      categoryLabel: 'DUYỆT NHANH HÀNG LOẠT (BATCH APPROVE)',
-      title: `Đã phê duyệt đồng loạt ${selectedIds.length} đơn hàng B2B & kích hoạt kiểm tra tồn kho tự động`,
-      accentColor: '#10b981',
-    });
+
+    const okCount = results.filter((r) => r.status === 'fulfilled').length;
+    const failedResults = results.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    const failCount = failedResults.length;
+    const firstErr =
+      failCount > 0 && failedResults[0].reason instanceof Error
+        ? failedResults[0].reason.message
+        : '';
+
     setSelectedIds([]);
+    setBatchBusy(false);
+    await fetchOrders(search, statusFilter);
+
+    if (failCount === 0) {
+      setBatchBanner({
+        type: 'success',
+        text: `Đã phê duyệt thật ${okCount} đơn hàng (đã lưu PostgreSQL)${skippedCount > 0 ? ` • Bỏ qua ${skippedCount} đơn không ở trạng thái Chờ phê duyệt` : ''}.`,
+      });
+    } else {
+      setBatchBanner({
+        type: okCount > 0 ? 'warning' : 'error',
+        text: `Phê duyệt xong: ${okCount} thành công • ${failCount} lỗi${skippedCount > 0 ? ` • ${skippedCount} bỏ qua` : ''}${firstErr ? ` — ${firstErr}` : ''}.`,
+      });
+    }
+
+    if (okCount > 0) {
+      emitDeptActivity({
+        roomCode: 'PHONG_KINH_DOANH',
+        deptName: 'Trung tâm Điều hành Đơn hàng (OMS)',
+        categoryLabel: 'DUYỆT NHANH HÀNG LOẠT (BATCH APPROVE)',
+        title: `Đã phê duyệt ${okCount} đơn hàng & lưu PostgreSQL`,
+        accentColor: '#10b981',
+      });
+    }
   };
 
   return (
@@ -432,9 +569,11 @@ export default function OrdersListPage() {
             <button
               type="button"
               onClick={handleBatchApprove}
-              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-bold flex items-center gap-1.5 cursor-pointer"
+              disabled={batchBusy}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 font-bold flex items-center gap-1.5 cursor-pointer"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt nhanh hàng loạt
+              {batchBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+              Duyệt nhanh hàng loạt
             </button>
             <button
               type="button"
@@ -454,20 +593,58 @@ export default function OrdersListPage() {
         </div>
       )}
 
+      {statusFilter === 'PENDING_REVIEW' && (
+        <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Đang lọc danh sách <strong>Duyệt đơn hàng (Chờ phê duyệt)</strong> — bấm nút <strong>Duyệt</strong> / <strong>Từ chối</strong> hoặc đổi trực tiếp ở cột <strong>Trạng thái</strong>.
+            </span>
+          </div>
+          <Link
+            href="/orders"
+            className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 font-bold transition whitespace-nowrap"
+          >
+            Xem tất cả đơn
+          </Link>
+        </div>
+      )}
+
       {batchBanner && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center justify-between">
-          <span>{batchBanner}</span>
-          <button onClick={() => setBatchBanner(null)} className="text-emerald-700 font-black">✕</button>
+        <div
+          className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            batchBanner.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : batchBanner.type === 'warning'
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          <span className="flex items-center gap-1.5">
+            {batchBanner.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{batchBanner.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setBatchBanner(null)}
+            className="font-black px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
 
       {/* 3. BẢNG DỮ LIỆU ĐƠN HÀNG */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          <table className="w-full table-fixed text-left text-[11.5px]">
             <thead>
               <tr>
-                <th className="w-10 text-center">
+                <th className="w-[34px] text-center !px-1">
                   <input
                     type="checkbox"
                     checked={
@@ -478,15 +655,15 @@ export default function OrdersListPage() {
                     className="accent-sky-600 cursor-pointer"
                   />
                 </th>
-                <th className="w-12 text-center">STT</th>
-                <th className="w-44 text-center">Mã đơn &amp; Kênh</th>
-                <th>Khách hàng</th>
-                <th>Địa chỉ giao hàng</th>
-                <th className="w-28 text-center">Tồn kho</th>
-                <th className="w-36 text-right">Tổng thanh toán</th>
-                <th className="w-36 text-center">Trạng thái</th>
-                <th className="w-24 text-center">Ngày đặt</th>
-                <th className="w-24 text-center">Thao tác</th>
+                <th className="w-[40px] text-center !px-1">STT</th>
+                <th className="w-[120px] text-center !px-1">Mã đơn</th>
+                <th className="w-[160px] !px-1.5">Khách hàng</th>
+                <th className="!px-1.5">Giao đến</th>
+                <th className="w-[78px] text-center !px-1">Kho</th>
+                <th className="w-[98px] text-right !px-1.5">Giá trị</th>
+                <th className="w-[124px] text-center !px-1">Trạng thái</th>
+                <th className="w-[80px] text-center !px-1">Ngày</th>
+                <th className="w-[144px] text-center !px-1">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -508,7 +685,7 @@ export default function OrdersListPage() {
 
                   return (
                     <tr key={order.id}>
-                      <td className="text-center">
+                      <td className="text-center !px-1">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(order.id)}
@@ -516,70 +693,131 @@ export default function OrdersListPage() {
                           className="accent-sky-600 cursor-pointer"
                         />
                       </td>
-                      <td className="text-center font-semibold text-slate-500 text-xs num-tabular">
+                      <td className="text-center font-semibold text-slate-500 text-xs num-tabular !px-1">
                         {stt}
                       </td>
-                      <td className="text-center font-mono font-bold text-[#0284C7]">
+                      <td className="text-center font-mono font-bold text-[#0284C7] !px-1 whitespace-nowrap">
                         <Link
                           href={`/orders/${order.id}`}
-                          className="hover:underline inline-flex items-center justify-center gap-1"
+                          className="hover:underline inline-flex items-center justify-center gap-0.5 text-[11px] whitespace-nowrap"
                         >
-                          <FileText className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                          <FileText className="w-3 h-3 text-[#0284C7] shrink-0" />
                           <span>{order.orderNumber}</span>
                         </Link>
                         <div className="text-[10px] text-slate-400 font-sans">
-                          Kênh {getOrderChannel(order)} • {order.items?.length || 1} SKU
+                          {getOrderChannel(order)} • {order.items?.length || 1} SKU
                         </div>
                       </td>
-                      <td>
-                        <div className="font-semibold text-slate-900">{order.customer?.name || 'Khách hàng dự án'}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">
-                          Mã KH: {order.customer?.customerCode || 'N/A'}
-                          {order.customer?.phone ? ` • SĐT: ${order.customer.phone}` : ''}
+                      <td className="!px-2">
+                        <div className="font-semibold text-slate-900 text-[11.5px] leading-snug line-clamp-2" title={order.customer?.name}>
+                          {order.customer?.name || 'Khách hàng dự án'}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                          {order.customer?.customerCode || 'N/A'}
+                          {order.customer?.phone ? ` • ${order.customer.phone}` : ''}
                         </div>
                       </td>
-                      <td>
-                        <div className="flex items-center gap-1 text-xs text-slate-600 max-w-xs truncate" title={order.deliveryAddress}>
-                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <td className="!px-2">
+                        <div className="flex items-center gap-1 text-[11px] text-slate-600 truncate" title={order.deliveryAddress}>
+                          <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                           <span className="truncate">{order.deliveryAddress || 'Giao tại kho SAGO'}</span>
                         </div>
                       </td>
-                      <td className="text-center whitespace-nowrap">
+                      <td className="text-center whitespace-nowrap !px-1">
                         {stockState === 'ENOUGH' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">
-                            Đủ tồn kho
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold whitespace-nowrap">
+                            Đủ tồn
                           </span>
                         ) : stockState === 'RESERVED' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold whitespace-nowrap">
-                            Đã khóa giữ
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold whitespace-nowrap">
+                            Giữ kho
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold whitespace-nowrap">
-                            Chờ kiểm phôi
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold whitespace-nowrap">
+                            Kiểm phôi
                           </span>
                         )}
                       </td>
-                      <td className="text-right font-mono font-bold text-slate-900 num-tabular whitespace-nowrap">
+                      <td className="text-right font-mono font-bold text-slate-900 num-tabular whitespace-nowrap !px-1.5 text-[11px]">
                         {formatVND(order.totalAmount)}
                       </td>
-                      <td className="text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
+                      <td className="text-center whitespace-nowrap !px-1">
+                        {(() => {
+                          const nextOptions = VALID_ORDER_TRANSITIONS[order.status] || [];
+                          const isBusy = updatingId === order.id;
+                          if (nextOptions.length === 0) {
+                            return (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold border whitespace-nowrap ${badge.className}`}
+                              >
+                                {badge.label}
+                              </span>
+                            );
+                          }
+                          return (
+                            <div className="inline-flex items-center gap-0.5 justify-center max-w-full">
+                              <select
+                                aria-label={`Đổi trạng thái đơn ${order.orderNumber}`}
+                                value={order.status}
+                                disabled={isBusy}
+                                onChange={(e) => requestStatusChange(order, e.target.value)}
+                                className={`h-7 max-w-[122px] px-1.5 rounded-lg text-[10.5px] font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400/40 disabled:opacity-60 ${badge.className}`}
+                              >
+                                <option value={order.status}>{badge.label}</option>
+                                {nextOptions.map((st) => (
+                                  <option key={st} value={st}>
+                                    → {STATUS_BADGES[st]?.label || st}
+                                  </option>
+                                ))}
+                              </select>
+                              {isBusy && <Loader2 className="w-3 h-3 animate-spin text-blue-600 shrink-0" />}
+                            </div>
+                          );
+                        })()}
                       </td>
-                      <td className="text-center text-xs text-slate-600 font-mono">
+                      <td className="text-center text-[10.5px] text-slate-600 font-mono !px-1 whitespace-nowrap">
                         {new Date(order.createdAt).toLocaleDateString('vi-VN')}
                       </td>
-                      <td className="text-center">
-                        <Link
-                          href={`/orders/${order.id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284C7] border border-sky-200/80 text-xs font-semibold transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>360°</span>
-                        </Link>
+                      <td className="text-center whitespace-nowrap !px-1">
+                        <div className="inline-flex items-center justify-center gap-1">
+                          {order.status === 'PENDING_REVIEW' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={updatingId === order.id}
+                                onClick={() =>
+                                  performStatusUpdate(
+                                    order,
+                                    'CONFIRMED',
+                                    'Phê duyệt đơn nhanh ngay trên bảng /orders',
+                                  )
+                                }
+                                title="Phê duyệt đơn này"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10.5px] font-bold transition cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Duyệt</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingId === order.id}
+                                onClick={() => requestStatusChange(order, 'DRAFT')}
+                                title="Từ chối duyệt (trả về Bản nháp)"
+                                className="inline-flex items-center px-1.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 disabled:opacity-50 text-amber-900 border border-amber-300 text-[10.5px] font-bold transition cursor-pointer"
+                              >
+                                <XCircle className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                          <Link
+                            href={`/orders/${order.id}`}
+                            title="Xem chi tiết 360°"
+                            className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284C7] border border-sky-200/80 text-[10.5px] font-semibold transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            {order.status !== 'PENDING_REVIEW' && <span>360°</span>}
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -625,6 +863,70 @@ export default function OrdersListPage() {
           </div>
         </div>
       </div>
+      {/* Modal nhập lý do khi Từ chối duyệt hoặc Hủy đơn */}
+      {reasonModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-3.5">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                {reasonModal.targetStatus === 'DRAFT'
+                  ? `Từ chối duyệt đơn ${reasonModal.order.orderNumber}`
+                  : `Hủy đơn hàng ${reasonModal.order.orderNumber}`}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {reasonModal.targetStatus === 'DRAFT'
+                  ? 'Đơn sẽ quay về Bản nháp để Kinh doanh chỉnh sửa lại. Vui lòng nhập lý do:'
+                  : 'Hệ thống sẽ giải phóng tồn kho giữ (nếu có) và ghi nhật ký. Vui lòng nhập lý do:'}
+              </p>
+            </div>
+            <textarea
+              rows={3}
+              value={reasonModal.reason}
+              onChange={(e) => setReasonModal({ ...reasonModal, reason: e.target.value })}
+              placeholder="Nhập lý do..."
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReasonModal(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { order, targetStatus, reason } = reasonModal;
+                  setReasonModal(null);
+                  await performStatusUpdate(order, targetStatus, reason.trim());
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer ${
+                  reasonModal.targetStatus === 'DRAFT'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {reasonModal.targetStatus === 'DRAFT' ? 'Xác nhận từ chối' : 'Xác nhận hủy đơn'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function OrdersListPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-xs font-medium text-slate-500">
+          Đang tải danh sách đơn hàng...
+        </div>
+      }
+    >
+      <OrdersListContent />
+    </Suspense>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -48,76 +49,7 @@ interface BomPartRow {
   topSuppliers: string[];
 }
 
-const INITIAL_BOM_ROWS: BomPartRow[] = [
-  {
-    id: 'PART-01',
-    partNo: 'POS-01',
-    partName: 'Mặt bích thép tròn gia công tiện phay CNC (8 lỗ Ø22 PCD 250)',
-    qty: 12,
-    dimensions: 'Ø300 × Dày 25 mm',
-    material: 'SS400',
-    skuMatch: 'TP-SS400-T25',
-    matchPercent: 99,
-    weightKg: 13.86,
-    confidence: 97.5,
-    bbox: { x: 0.08, y: 0.14, w: 0.36, h: 0.48 },
-    warehouseStock: '42 Tấm (29,673 kg khả dụng)',
-    binLocation: 'Kho VSIP • Rack A-04 • Bin B02',
-    lastImportPrice: '21,200 ₫/kg',
-    topSuppliers: ['Hòa Phát Dung Quất', 'Posco Vina', 'Thép Nam Kim'],
-  },
-  {
-    id: 'PART-02',
-    partNo: 'POS-02',
-    partName: 'Trục truyền động chính tiện định hình (Rãnh then 22×7 k6)',
-    qty: 6,
-    dimensions: 'Ø80 × Dài 1200 mm',
-    material: 'Thép C45 / S45C',
-    skuMatch: 'TR-C45-D80-1200',
-    matchPercent: 95,
-    weightKg: 47.35,
-    confidence: 93.8,
-    bbox: { x: 0.48, y: 0.18, w: 0.44, h: 0.28 },
-    warehouseStock: '18 Cây (852 kg khả dụng)',
-    binLocation: 'Kho VSIP • Rack C-02 • Bin A01',
-    lastImportPrice: '26,500 ₫/kg',
-    topSuppliers: ['Thép Đặc Biệt FengYang', 'Sanyo Special Steel', 'Hòa Phát'],
-  },
-  {
-    id: 'PART-03',
-    partNo: 'POS-03',
-    partName: 'Gân tăng cứng hàn gia cường mặt bích (Vát mép hàn 45°)',
-    qty: 48,
-    dimensions: '150 × 200 × Dày 10 mm',
-    material: 'SS400',
-    skuMatch: 'TP-SS400-T10',
-    matchPercent: 98,
-    weightKg: 2.36,
-    confidence: 96.1,
-    bbox: { x: 0.50, y: 0.52, w: 0.24, h: 0.26 },
-    warehouseStock: '46 Tấm + 14 Phôi dư Off-cut tái sử dụng được',
-    binLocation: 'Kho VSIP • Khu Off-cut OC-02',
-    lastImportPrice: '21,500 ₫/kg',
-    topSuppliers: ['Hòa Phát Dung Quất', 'Formosa Hà Tĩnh'],
-  },
-  {
-    id: 'PART-04',
-    partNo: 'POS-04',
-    partName: 'Cụm Bu lông cường độ cao 8.8 M20×80 mạ kẽm nhúng nóng',
-    qty: 96,
-    dimensions: 'M20 × 80 mm (DIN 933)',
-    material: 'Thép hợp kim 8.8 HDG',
-    skuMatch: 'BL-DIN933-M20X80-8.8',
-    matchPercent: 84,
-    weightKg: 0.28,
-    confidence: 71.4, // < 75% -> Cảnh báo viền vàng/đỏ để kỹ sư kiểm tra!
-    bbox: { x: 0.77, y: 0.52, w: 0.17, h: 0.26 },
-    warehouseStock: '450 Bộ (Sẵn kho)',
-    binLocation: 'Kho Phụ kiện • Kệ F-08',
-    lastImportPrice: '28,000 ₫/bộ',
-    topSuppliers: ['Bulong Cường Thịnh', 'Lidovit', 'Hàn Việt'],
-  },
-];
+
 
 export default function DualScreenDrawingReviewPage() {
   const params = useParams();
@@ -125,7 +57,7 @@ export default function DualScreenDrawingReviewPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const drawingId = (params?.id as string) || 'BV-CK-2026-08';
 
-  const [bomRows, setBomRows] = useState<BomPartRow[]>(INITIAL_BOM_ROWS);
+  const [bomRows, setBomRows] = usePgDataset<BomPartRow>('DRAWINGS_ID_REVIEW_BOM_ROWS');
   const [selectedPartId, setSelectedPartId] = useState<string>('PART-01');
   const [realDrawingImageUrl, setRealDrawingImageUrl] = useState<string | null>(null);
   const [realDrawingTitle, setRealDrawingTitle] = useState<string | null>(null);
@@ -745,6 +677,7 @@ export default function DualScreenDrawingReviewPage() {
           </div>
 
           {/* POPUP TRA CỨU TỒN KHO & NHÀ CUNG CẤP TỨC THÌ (MATERIAL HOVER/CLICK INSPECTION) */}
+          {selectedPart && (
           <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div>
               <div className="text-[10.5px] font-bold text-indigo-600 uppercase">
@@ -772,6 +705,7 @@ export default function DualScreenDrawingReviewPage() {
               </div>
             </div>
           </div>
+          )}
         </div>
 
         {/* CỬA SỔ BÊN PHẢI (6 CỘT): BẢNG ĐỐI SOÁT BOM & KHỚP MÃ VẬT TƯ (BOM GRID) */}
@@ -933,7 +867,7 @@ export default function DualScreenDrawingReviewPage() {
                       {
                         id: `ANN-${Date.now()}`,
                         author: 'KS. Trần Quốc Tuấn (@tuan.tq)',
-                        targetPart: selectedPart.partNo,
+                        targetPart: selectedPart?.partNo || 'P1',
                         text: newComment,
                         time: 'Vừa xong',
                       },

@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { emitDeptActivity } from '../../../lib/deptActivityBus';
@@ -32,43 +33,10 @@ interface GrnRecord {
   status: 'PENDING_UNLOAD' | 'QC_INSPECTING' | 'STOCKED';
 }
 
-const INITIAL_GRNS: GrnRecord[] = [
-  {
-    id: 'GRN-01',
-    grnCode: 'GRN-202610-042',
-    poCode: 'PO-NCC-2610-18',
-    supplierName: 'Tập đoàn Hòa Phát (Khu liên hợp Dung Quất)',
-    receivedDate: '24/10/2026 10:30',
-    sku: 'TP-SS400-T10',
-    itemName: 'Thép tấm cán nóng SS400 JIS G3101 (10×1500×6000mm)',
-    primaryQty: 20,
-    primaryUom: 'Tấm',
-    actualScaleWeightKg: 14165,
-    theoreticalWeightKg: 14130,
-    lotNumber: 'LOT-HPG-2610A',
-    coCqAttached: true,
-    status: 'STOCKED',
-  },
-  {
-    id: 'GRN-02',
-    grnCode: 'GRN-202610-043',
-    poCode: 'PO-NCC-2610-21',
-    supplierName: 'Công ty Nhôm Xingfa Quảng Đông (Nhập khẩu)',
-    receivedDate: '24/10/2026 13:15',
-    sku: 'NH-XINGFA-55',
-    itemName: 'Nhôm thanh định hình Xingfa hệ 55 (Dày 2.0mm × 5.8m)',
-    primaryQty: 150,
-    primaryUom: 'Cây',
-    actualScaleWeightKg: 969,
-    theoreticalWeightKg: 967.5,
-    lotNumber: 'LOT-XF-2610B',
-    coCqAttached: true,
-    status: 'QC_INSPECTING',
-  },
-];
+
 
 export default function InboundWmsPage() {
-  const [grns, setGrns] = useState<GrnRecord[]>(INITIAL_GRNS);
+  const [grns, setGrns] = usePgDataset<GrnRecord>('INVENTORY_INBOUND_GRNS');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [poCode, setPoCode] = useState('PO-NCC-2610-25');
   const [supplierName, setSupplierName] = useState('Công ty Thép Hình Posco Yamato Vina');

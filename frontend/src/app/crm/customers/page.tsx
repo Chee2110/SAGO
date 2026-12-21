@@ -34,76 +34,9 @@ interface CustomerRecord {
   totalOrders: number;
 }
 
-const INITIAL_CUSTOMERS: CustomerRecord[] = [
-  {
-    id: '1',
-    code: 'KH-B2B-001',
-    name: 'Công ty Cổ phần Xây dựng Coteccons',
-    taxCode: '0303443233',
-    contactPerson: 'Ông Nguyễn Văn Hòa (GĐ Dự án)',
-    phone: '0903112233',
-    email: 'procurement@coteccons.vn',
-    creditLimit: 5000000000,
-    creditUsed: 1850000000,
-    status: 'ACTIVE',
-    totalOrders: 14,
-  },
-  {
-    id: '2',
-    code: 'KH-B2B-002',
-    name: 'Tập đoàn Xây dựng Hòa Bình (HBC)',
-    taxCode: '0302158498',
-    contactPerson: 'Bà Trần Thị Thu Thảo (TP Mua hàng)',
-    phone: '0918223344',
-    email: 'vat.tu@hbcg.vn',
-    creditLimit: 3000000000,
-    creditUsed: 2890000000,
-    status: 'CREDIT_HOLD',
-    totalOrders: 9,
-  },
-  {
-    id: '3',
-    code: 'KH-B2B-003',
-    name: 'Công ty TNHH Kết cấu Thép ATAD',
-    taxCode: '1100789234',
-    contactPerson: 'Ông Lê Hoàng Minh (Trưởng ban Cung ứng)',
-    phone: '0989334455',
-    email: 'supplychain@atad.vn',
-    creditLimit: 4000000000,
-    creditUsed: 920000000,
-    status: 'ACTIVE',
-    totalOrders: 19,
-  },
-  {
-    id: '4',
-    code: 'KH-B2B-004',
-    name: 'Tổng Công ty Đầu tư Phát triển Hạ tầng Đô thị UDIC',
-    taxCode: '0100105678',
-    contactPerson: 'Ông Phạm Quốc Khánh',
-    phone: '0904556677',
-    email: 'khanh.pq@udic.com.vn',
-    creditLimit: 2500000000,
-    creditUsed: 640000000,
-    status: 'ACTIVE',
-    totalOrders: 7,
-  },
-  {
-    id: '5',
-    code: 'KH-B2B-005',
-    name: 'Công ty Cổ phần Cơ khí Xây dựng Đại Dũng',
-    taxCode: '0301987654',
-    contactPerson: 'Bà Vũ Ngọc Mai',
-    phone: '0938667788',
-    email: 'purchasing@daidung.com',
-    creditLimit: 4500000000,
-    creditUsed: 1420000000,
-    status: 'ACTIVE',
-    totalOrders: 11,
-  },
-];
-
 export default function CustomersCrmPage() {
-  const [customers, setCustomers] = useState<CustomerRecord[]>(INITIAL_CUSTOMERS);
+  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -115,28 +48,40 @@ export default function CustomersCrmPage() {
   const [newEmail, setNewEmail] = useState('');
   const [newCreditLimit, setNewCreditLimit] = useState('2000000000');
 
-  useEffect(() => {
+  const loadCustomers = () => {
+    setLoading(true);
     apiFetch<any>('/customers')
       .then((res) => {
         const list = Array.isArray(res) ? res : res?.data;
-        if (Array.isArray(list) && list.length > 0) {
-          const mapped: CustomerRecord[] = list.slice(0, 6).map((c: any, idx: number) => ({
-            id: c.id || `db-cust-${idx}`,
-            code: c.code || `KH-B2B-0${idx + 10}`,
-            name: c.name || 'Khách hàng B2B SAGO',
-            taxCode: c.taxId || '0303443233',
-            contactPerson: c.contactPerson || 'Ban Mua hàng Dự án',
-            phone: c.phone || '0903112233',
-            email: c.email || 'procurement@partner.vn',
-            creditLimit: Number(c.creditLimit || 5000000000),
-            creditUsed: Number(c.currentDebt || 1250000000),
-            status: 'ACTIVE',
-            totalOrders: c._count?.orders || 5,
-          }));
-          setCustomers([...mapped, ...INITIAL_CUSTOMERS]);
+        if (Array.isArray(list)) {
+          const mapped: CustomerRecord[] = list.map((c: any) => {
+            const limit = Number(c.creditLimit || 0);
+            const debt = Number(c.currentDebt || 0);
+            return {
+              id: c.id,
+              code: c.customerCode || c.code || '-',
+              name: c.name || 'Khách hàng',
+              taxCode: c.taxId || '-',
+              contactPerson: c.address || 'Chưa cập nhật địa chỉ',
+              phone: c.phone || '-',
+              email: c.email || '-',
+              creditLimit: limit,
+              creditUsed: debt,
+              status: limit > 0 && debt / limit >= 0.9 ? 'CREDIT_HOLD' : 'ACTIVE',
+              totalOrders: c._count?.orders ?? 0,
+            };
+          });
+          setCustomers(mapped);
+        } else {
+          setCustomers([]);
         }
       })
-      .catch(() => {});
+      .catch(() => setCustomers([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadCustomers();
   }, []);
 
   const formatVND = (val: number) =>
@@ -158,53 +103,30 @@ export default function CustomersCrmPage() {
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    const newItem: CustomerRecord = {
-      id: String(Date.now()),
-      code: `KH-B2B-00${customers.length + 1}`,
-      name: newName.trim(),
-      taxCode: newTaxCode.trim() || '0109988776',
-      contactPerson: newContact.trim() || 'Đại diện Mua hàng',
-      phone: newPhone.trim() || '0909000111',
-      email: newEmail.trim() || 'contact@partner.vn',
-      creditLimit: Number(newCreditLimit) || 2000000000,
-      creditUsed: 0,
-      status: 'ACTIVE',
-      totalOrders: 0,
-    };
+    const customerCode = `KH-B2B-${String(customers.length + 1).padStart(3, '0')}`;
     try {
       await apiFetch('/customers', {
         method: 'POST',
         body: JSON.stringify({
-          code: newItem.code,
-          name: newItem.name,
-          taxId: newItem.taxCode,
-          contactPerson: newItem.contactPerson,
-          phone: newItem.phone,
-          email: newItem.email,
-          creditLimit: newItem.creditLimit,
+          customerCode,
+          name: newName.trim(),
+          taxId: newTaxCode.trim() || undefined,
+          phone: newPhone.trim() || '0909000111',
+          email: newEmail.trim() || undefined,
+          address: newContact.trim() || 'Chưa cập nhật địa chỉ',
+          creditLimit: Number(newCreditLimit) || 0,
         }),
       });
-    } catch {}
-    setCustomers([newItem, ...customers]);
-    setShowCreateModal(false);
-    setNewName('');
-    setNewTaxCode('');
-    setNewContact('');
-    setNewPhone('');
-    setNewEmail('');
-    exportToCsv(
-      'SAGO-CRM-Customers',
-      ['Mã KH', 'Tên Doanh nghiệp', 'MST', 'Người liên hệ', 'SĐT', 'Hạn mức tín dụng', 'Dư nợ hiện tại'],
-      [newItem, ...customers].map((c) => [
-        c.code,
-        c.name,
-        c.taxCode,
-        c.contactPerson,
-        c.phone,
-        c.creditLimit,
-        c.creditUsed,
-      ]),
-    );
+      setShowCreateModal(false);
+      setNewName('');
+      setNewTaxCode('');
+      setNewContact('');
+      setNewPhone('');
+      setNewEmail('');
+      loadCustomers();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Không thể lưu khách hàng vào PostgreSQL.');
+    }
   };
 
   const totalCreditLimit = customers.reduce((s, c) => s + c.creditLimit, 0);
@@ -258,7 +180,7 @@ export default function CustomersCrmPage() {
               {formatVND(totalCreditUsed)}
             </p>
             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-              Chiếm {Math.round((totalCreditUsed / totalCreditLimit) * 100)}% tổng hạn mức
+              Chiếm {totalCreditLimit > 0 ? Math.round((totalCreditUsed / totalCreditLimit) * 100) : 0}% tổng hạn mức
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0284C7] shrink-0">
@@ -351,7 +273,7 @@ export default function CustomersCrmPage() {
             </thead>
             <tbody>
               {filteredCustomers.map((c, idx) => {
-                const ratio = Math.min(100, Math.round((c.creditUsed / c.creditLimit) * 100));
+                const ratio = c.creditLimit > 0 ? Math.min(100, Math.round((c.creditUsed / c.creditLimit) * 100)) : 0;
                 return (
                   <tr key={c.id}>
                     <td className="text-center font-semibold text-slate-500 text-xs num-tabular">

@@ -25,73 +25,10 @@ interface NotificationItem {
   linkText?: string;
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    type: 'URGENT',
-    category: 'SLA',
-    title: 'Cảnh báo trễ hạn 6 giờ tại Khu vực Sản xuất (#SO-2026-409)',
-    message:
-      'Lệnh sản xuất #LSX-2026-089 của đơn hàng Vinasteel đang chậm 6 giờ tại tổ Hàn kết cấu số 2. Cần phê duyệt tăng ca bù tiến độ.',
-    timestamp: '5 phút trước',
-    isRead: false,
-    link: '/',
-    linkText: 'Xem trên Bản đồ Điều hành',
-  },
-  {
-    id: 'notif-2',
-    type: 'URGENT',
-    category: 'SLA',
-    title: 'Cảnh báo Lô #QC-204 không đạt kiểm định chất lượng (#SO-2026-412)',
-    message:
-      'Phòng QC phát hiện 8 thanh khung nhôm thuộc đơn Hòa Phát Tower lệch dung sai 1.8mm và xước sơn. Đã chuyển trả xưởng gia công lại.',
-    timestamp: '12 phút trước',
-    isRead: false,
-    link: '/quality',
-    linkText: 'Mở Kiểm soát Chất lượng',
-  },
-  {
-    id: 'notif-3',
-    type: 'WARNING',
-    category: 'INVENTORY',
-    title: 'Cảnh báo tồn kho chạm ngưỡng an toàn (Min Stock Alert)',
-    message:
-      'Thép tấm cán nóng SS400 tại Kho Tổng chỉ còn 20 tấm khả dụng (ngưỡng tối thiểu 50 tấm). Đề xuất tạo yêu cầu mua vật tư.',
-    timestamp: '25 phút trước',
-    isRead: false,
-    link: '/inventory',
-    linkText: 'Kiểm tra Tồn kho',
-  },
-  {
-    id: 'notif-4',
-    type: 'INFO',
-    category: 'ORDER',
-    title: 'Đơn hàng mới đã được bóc tách từ AI PO Reader',
-    message:
-      'Đơn hàng từ Khách hàng Cơ khí An Phát (PO-AP-2026-088) trị giá 82.800.000 đ vừa được tạo nháp và sẵn sàng gửi phê duyệt.',
-    timestamp: '1 giờ trước',
-    isRead: true,
-    link: '/orders',
-    linkText: 'Xem Đơn hàng',
-  },
-  {
-    id: 'notif-5',
-    type: 'INFO',
-    category: 'FLEET',
-    title: 'Biên bản giao hàng điện tử (e-POD) đã ghi nhận',
-    message:
-      'Đã hoàn tất bàn giao 320 tấm sàn Grating cho Nhà máy Samsung SEVT (#SO-2026-398) và chuyển sang trạng thái Hoàn thành.',
-    timestamp: '3 giờ trước',
-    isRead: true,
-    link: '/orders',
-    linkText: 'Xem Biên bản POD',
-  },
-];
+
 
 export default function NotificationsCenterPage() {
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [activeTab, setActiveTab] = useState<
     'all' | 'urgent' | 'inventory' | 'orders'
   >('all');
@@ -111,7 +48,7 @@ export default function NotificationsCenterPage() {
             link: '/orders',
             linkText: 'Xem chi tiết',
           }));
-          setNotifications([...mapped, ...INITIAL_NOTIFICATIONS]);
+          setNotifications(mapped);
         }
       })
       .catch(() => {});

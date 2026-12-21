@@ -2,20 +2,27 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { getStoredUser, clearAuth } from '../lib/api';
 import {
-  MapPin,
+  LayoutDashboard,
+  MessageSquare,
+  Users,
   ShoppingCart,
   Package,
-  Users,
-  Factory,
+  ShoppingBag,
   Boxes,
-  Receipt,
-  ShieldCheck,
+  Truck,
+  ScanLine,
+  Factory,
+  Wallet,
+  Settings,
   LogOut,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Menu,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -29,19 +36,17 @@ interface ItemColorTheme {
 interface SubMenuItem {
   label: string;
   href: string;
-  tag?: string;
 }
 
 interface MenuItem {
   id: string;
   label: string;
-  subtitle?: string;
   href: string;
   matchPaths: string[];
   icon: LucideIcon;
   badge?: string;
   theme: ItemColorTheme;
-  subItems?: SubMenuItem[];
+  subItems: SubMenuItem[];
 }
 
 interface MenuGroup {
@@ -52,17 +57,15 @@ interface MenuGroup {
 
 const MENU_GROUPS: MenuGroup[] = [
   {
-    group: 'ĐIỀU HÀNH TRUNG TÂM',
+    group: 'TỔNG QUAN',
     groupColor: '#2563EB',
     items: [
       {
-        id: 'control',
-        label: 'Trung tâm Điều hành',
-        subtitle: 'Bản đồ 3D • Số liệu • 9 Phòng ban',
+        id: 'overview',
+        label: 'Tổng quan & Báo cáo',
         href: '/',
-        matchPaths: ['/', '/dashboard', '/departments', '/copilot', '/chat'],
-        icon: MapPin,
-        badge: '3 tab',
+        matchPaths: ['/', '/dashboard', '/departments', '/reports', '/analytics'],
+        icon: LayoutDashboard,
         theme: {
           accent: '#2563EB',
           bgSoft: '#EFF6FF',
@@ -70,63 +73,44 @@ const MENU_GROUPS: MenuGroup[] = [
           glow: 'rgba(37, 99, 235, 0.22)',
         },
         subItems: [
-          { label: 'Bản đồ 3D 9 Phòng ban', href: '/', tag: '3D' },
-          { label: 'Bảng chỉ số Điều hành Tổng quan', href: '/dashboard', tag: 'Tổng quan' },
-          { label: 'Trợ lý Thông minh Điều hành', href: '/copilot', tag: 'Trợ lý' },
-          { label: 'Truyền thông Nội bộ', href: '/chat' },
+          { label: 'Bản đồ 9 phòng ban', href: '/' },
+          { label: 'Số liệu tổng quan', href: '/dashboard' },
+          { label: 'Sơ đồ phòng ban', href: '/departments' },
+          { label: 'Báo cáo chung', href: '/reports' },
+          { label: 'Báo cáo giao hàng', href: '/reports/logistics' },
+          { label: 'Báo cáo vận hành', href: '/reports/operations' },
+          { label: 'Báo cáo môi trường', href: '/analytics/esg' },
+        ],
+      },
+      {
+        id: 'assistant',
+        label: 'Trợ lý & Tin nhắn',
+        href: '/copilot',
+        matchPaths: ['/copilot', '/chat', '/notifications'],
+        icon: MessageSquare,
+        theme: {
+          accent: '#3B82F6',
+          bgSoft: '#EFF6FF',
+          borderSoft: '#BFDBFE',
+          glow: 'rgba(59, 130, 246, 0.22)',
+        },
+        subItems: [
+          { label: 'Trợ lý hỏi đáp', href: '/copilot' },
+          { label: 'Nhắn tin nội bộ', href: '/chat' },
+          { label: 'Thông báo', href: '/notifications' },
         ],
       },
     ],
   },
   {
-    group: 'KINH DOANH & KHÁCH HÀNG',
+    group: 'BÁN HÀNG',
     groupColor: '#0284C7',
     items: [
       {
-        id: 'orders',
-        label: 'Quản lý Đơn hàng',
-        subtitle: 'Danh sách • Quét đơn • Tách gộp',
-        href: '/orders',
-        matchPaths: ['/orders', '/orders/create', '/orders/split-merge'],
-        icon: ShoppingCart,
-        badge: '24 đơn',
-        theme: {
-          accent: '#0284C7',
-          bgSoft: '#F0F9FF',
-          borderSoft: '#BAE6FD',
-          glow: 'rgba(2, 132, 199, 0.22)',
-        },
-        subItems: [
-          { label: 'Danh sách Đơn hàng (12 trạng thái)', href: '/orders' },
-          { label: 'Lập Đơn Dự toán & Quét Đơn mua hàng', href: '/orders/create', tag: 'Tạo đơn' },
-          { label: 'Tách & Gộp Đơn hàng thông minh', href: '/orders/split-merge' },
-        ],
-      },
-      {
-        id: 'products',
-        label: 'Danh mục Hàng hóa',
-        subtitle: 'Thành phẩm • Vật tư • Giá bán • 2 Đơn vị',
-        href: '/products',
-        matchPaths: ['/products', '/products/new', '/products/inbound'],
-        icon: Package,
-        badge: '5 tab',
-        theme: {
-          accent: '#0D9488',
-          bgSoft: '#F0FDFA',
-          borderSoft: '#99F6E4',
-          glow: 'rgba(13, 148, 136, 0.22)',
-        },
-        subItems: [
-          { label: 'Quản lý hàng hóa', href: '/products' },
-          { label: 'Nhập kho hàng hóa', href: '/products/inbound' },
-        ],
-      },
-      {
         id: 'customers',
-        label: 'Khách hàng & Đối tác',
-        subtitle: 'Hồ sơ Khách hàng • Báo giá • Đổi trả • Nhà cung cấp',
+        label: 'Khách hàng',
         href: '/crm/customers',
-        matchPaths: ['/crm/customers', '/crm/quotes', '/portal', '/srm'],
+        matchPaths: ['/crm', '/portal/customer', '/portal/rma'],
         icon: Users,
         theme: {
           accent: '#4F46E5',
@@ -135,56 +119,85 @@ const MENU_GROUPS: MenuGroup[] = [
           glow: 'rgba(79, 70, 229, 0.22)',
         },
         subItems: [
-          { label: 'Hồ sơ Khách hàng Doanh nghiệp', href: '/crm/customers' },
-          { label: 'Danh sách Báo giá & Dự toán', href: '/crm/quotes', tag: 'Báo giá' },
-          { label: 'Cổng Khách hàng & Đổi trả hàng lỗi', href: '/portal/rma', tag: 'Đổi trả' },
-          { label: 'Cổng Nhà cung cấp & Đấu thầu chào giá', href: '/srm/rfq', tag: 'Đấu thầu' },
+          { label: 'Danh sách khách hàng', href: '/crm/customers' },
+          { label: 'Danh sách báo giá', href: '/crm/quotes' },
+          { label: 'Tạo báo giá mới', href: '/crm/quotes/create' },
+          { label: 'Trang cho khách xem', href: '/portal/customer' },
+          { label: 'Đổi trả & bảo hành', href: '/portal/rma' },
+        ],
+      },
+      {
+        id: 'orders',
+        label: 'Đơn hàng',
+        href: '/orders',
+        matchPaths: ['/orders'],
+        icon: ShoppingCart,
+        theme: {
+          accent: '#0284C7',
+          bgSoft: '#F0F9FF',
+          borderSoft: '#BAE6FD',
+          glow: 'rgba(2, 132, 199, 0.22)',
+        },
+        subItems: [
+          { label: 'Danh sách đơn hàng', href: '/orders' },
+          { label: 'Duyệt đơn hàng', href: '/orders?status=PENDING_REVIEW' },
+          { label: 'Tạo đơn hàng mới', href: '/orders/create' },
+          { label: 'Tách / gộp đơn', href: '/orders/split-merge' },
+        ],
+      },
+      {
+        id: 'products',
+        label: 'Hàng hóa',
+        href: '/products',
+        matchPaths: ['/products'],
+        icon: Package,
+        theme: {
+          accent: '#0D9488',
+          bgSoft: '#F0FDFA',
+          borderSoft: '#99F6E4',
+          glow: 'rgba(13, 148, 136, 0.22)',
+        },
+        subItems: [
+          { label: 'Danh sách hàng hóa', href: '/products' },
+          { label: 'Thêm hàng hóa mới', href: '/products/new' },
+          { label: 'Nhập kho hàng hóa', href: '/products/inbound' },
         ],
       },
     ],
   },
   {
-    group: 'SẢN XUẤT & KHO VẬN',
-    groupColor: '#059669',
+    group: 'MUA HÀNG & KHO',
+    groupColor: '#0891B2',
     items: [
       {
-        id: 'production',
-        label: 'Sản xuất & Kỹ thuật',
-        subtitle: 'Nhà máy • Định mức vật tư • Chất lượng • Bản vẽ',
-        href: '/manufacturing',
-        matchPaths: [
-          '/manufacturing',
-          '/planning',
-          '/quality',
-          '/drawings',
-          '/maintenance',
-          '/shopfloor',
-        ],
-        icon: Factory,
-        badge: '14 lệnh',
+        id: 'procurement',
+        label: 'Mua hàng & Nhà cung cấp',
+        href: '/procurement',
+        matchPaths: ['/procurement', '/srm', '/portal/vendor'],
+        icon: ShoppingBag,
         theme: {
-          accent: '#059669',
-          bgSoft: '#ECFDF5',
-          borderSoft: '#A7F3D0',
-          glow: 'rgba(5, 150, 105, 0.22)',
+          accent: '#0EA5E9',
+          bgSoft: '#F0F9FF',
+          borderSoft: '#BAE6FD',
+          glow: 'rgba(14, 165, 233, 0.22)',
         },
         subItems: [
-          { label: 'Điều hành Xưởng Sản xuất', href: '/manufacturing' },
-          { label: 'Sơ đồ Tiến độ Điều độ Máy', href: '/manufacturing/dispatcher', tag: 'Tiến độ' },
-          { label: 'Màn hình Cảm ứng Thợ Xưởng', href: '/shopfloor/terminal', tag: 'Cảm ứng' },
-          { label: 'Thư viện Bản vẽ Kỹ thuật & Bóc tách Vật tư', href: '/drawings', tag: 'Bản vẽ' },
-          { label: 'Kiểm định Chất lượng & Chứng chỉ xuất xưởng', href: '/quality', tag: 'Chất lượng' },
-          { label: 'Bảo trì Máy móc & Đếm khuôn dập', href: '/maintenance' },
+          { label: 'Tổng quan mua hàng', href: '/procurement' },
+          { label: 'Phiếu đề nghị mua', href: '/procurement/requests' },
+          { label: 'Đơn đặt mua hàng', href: '/procurement/orders' },
+          { label: 'Hợp đồng mua hàng', href: '/procurement/contracts' },
+          { label: 'Kiểm tra hóa đơn', href: '/procurement/ocr-matching' },
+          { label: 'Nhà cung cấp', href: '/srm/suppliers' },
+          { label: 'Hỏi giá / Đấu thầu', href: '/srm/rfq' },
+          { label: 'Trang cho nhà cung cấp', href: '/portal/vendor' },
         ],
       },
       {
         id: 'inventory',
-        label: 'Kho vận & Giao hàng',
-        subtitle: 'Tồn kho 2 đơn vị • Xếp kệ • Đội xe • Mua hàng',
+        label: 'Kho hàng',
         href: '/inventory',
-        matchPaths: ['/inventory', '/pda', '/trips', '/fleet', '/procurement'],
+        matchPaths: ['/inventory', '/pda'],
         icon: Boxes,
-        badge: '5 xe chạy',
         theme: {
           accent: '#0891B2',
           bgSoft: '#ECFEFF',
@@ -192,28 +205,108 @@ const MENU_GROUPS: MenuGroup[] = [
           glow: 'rgba(8, 145, 178, 0.22)',
         },
         subItems: [
-          { label: 'Danh mục Hàng hóa & Nguyên vật tư', href: '/products', tag: 'Hàng hóa' },
-          { label: 'Tồn kho Song song 2 Đơn vị (Cây/Tấm - Kg)', href: '/inventory' },
-          { label: 'Tối ưu Vị trí Xếp kệ & Quản lý Phôi dư', href: '/inventory/slotting', tag: 'Xếp kệ' },
-          { label: 'Thiết bị Cầm tay Quét Mã vạch bằng Camera', href: '/pda/scan', tag: 'Quét mã' },
-          { label: 'Gom Chuyến Xe Vận tải & Bản đồ Định vị', href: '/trips', tag: 'Định vị' },
-          { label: 'Biên bản Giao hàng Điện tử & Đối soát Cước', href: '/trips/pod', tag: 'Biên bản' },
-          { label: 'Mua hàng Tự động & Đối chiếu Hóa đơn', href: '/procurement' },
+          { label: 'Tổng quan kho', href: '/inventory' },
+          { label: 'Số lượng tồn kho', href: '/inventory/stock' },
+          { label: 'Nhập kho', href: '/inventory/inbound' },
+          { label: 'Xuất kho', href: '/inventory/outbound' },
+          { label: 'Kiểm kê kho', href: '/inventory/stocktaking' },
+          { label: 'Chuyển kho', href: '/inventory/transfers' },
+          { label: 'Sơ đồ vị trí kệ', href: '/inventory/slotting' },
+          { label: 'Thanh nhôm/thép cắt dư', href: '/inventory/off-cuts' },
+          { label: 'Chi phí kho', href: '/inventory/costs' },
+          { label: 'Dự báo cần nhập thêm', href: '/inventory/forecast-ai' },
+          { label: 'Quét mã vạch', href: '/pda/scan' },
+          { label: 'Nhập hàng bằng quét mã', href: '/pda/inbound' },
+          { label: 'Lấy hàng bằng quét mã', href: '/pda/pick' },
+        ],
+      },
+      {
+        id: 'delivery',
+        label: 'Giao hàng & Xe',
+        href: '/trips',
+        matchPaths: ['/trips', '/fleet'],
+        icon: Truck,
+        theme: {
+          accent: '#D97706',
+          bgSoft: '#FFFBEB',
+          borderSoft: '#FDE68A',
+          glow: 'rgba(217, 119, 6, 0.22)',
+        },
+        subItems: [
+          { label: 'Danh sách chuyến xe', href: '/trips' },
+          { label: 'Tạo chuyến xe mới', href: '/trips/create' },
+          { label: 'Theo dõi vị trí xe', href: '/trips/map-tracking' },
+          { label: 'Xác nhận đã giao hàng', href: '/trips/pod' },
+          { label: 'Tính tiền cước xe', href: '/trips/reconciliation' },
+          { label: 'Danh sách xe tải', href: '/fleet/vehicles' },
+          { label: 'Danh sách tài xế', href: '/fleet/drivers' },
+          { label: 'Bảng giá cước xe', href: '/fleet/tariffs' },
         ],
       },
     ],
   },
   {
-    group: 'TÀI CHÍNH & HỆ THỐNG',
+    group: 'BẢN VẼ & SẢN XUẤT',
+    groupColor: '#059669',
+    items: [
+      {
+        id: 'drawings',
+        label: 'Đọc bản vẽ AI',
+        href: '/drawings',
+        matchPaths: ['/drawings'],
+        icon: ScanLine,
+        badge: 'AI',
+        theme: {
+          accent: '#6366F1',
+          bgSoft: '#EEF2FF',
+          borderSoft: '#C7D2FE',
+          glow: 'rgba(99, 102, 241, 0.22)',
+        },
+        subItems: [
+          { label: 'Chat đọc bản vẽ BOSOL', href: '/drawings' },
+          { label: 'Tải bản vẽ & dò kho', href: '/drawings/upload' },
+          { label: 'Duyệt bảng vật tư', href: '/drawings/review' },
+          { label: 'Lịch sử sửa bản vẽ', href: '/drawings/engineering-change' },
+        ],
+      },
+      {
+        id: 'production',
+        label: 'Sản xuất & Chất lượng',
+        href: '/manufacturing',
+        matchPaths: ['/manufacturing', '/planning', '/shopfloor', '/quality', '/maintenance'],
+        icon: Factory,
+        theme: {
+          accent: '#059669',
+          bgSoft: '#ECFDF5',
+          borderSoft: '#A7F3D0',
+          glow: 'rgba(5, 150, 105, 0.22)',
+        },
+        subItems: [
+          { label: 'Tổng quan xưởng', href: '/manufacturing' },
+          { label: 'Lịch chạy máy', href: '/manufacturing/dispatcher' },
+          { label: 'Lệnh sản xuất', href: '/manufacturing/orders' },
+          { label: 'Các bước gia công', href: '/manufacturing/routing' },
+          { label: 'Kế hoạch sản xuất', href: '/planning' },
+          { label: 'Màn hình thợ làm việc', href: '/shopfloor/terminal' },
+          { label: 'Kiểm tra chất lượng', href: '/quality' },
+          { label: 'Giấy chứng nhận chất lượng', href: '/quality/co-cq' },
+          { label: 'Hàng lỗi', href: '/quality/defects' },
+          { label: 'Báo cáo chất lượng', href: '/quality/reports' },
+          { label: 'Bảo trì máy móc', href: '/maintenance' },
+        ],
+      },
+    ],
+  },
+  {
+    group: 'TIỀN & CÀI ĐẶT',
     groupColor: '#475569',
     items: [
       {
         id: 'finance',
-        label: 'Tài chính & Báo cáo',
-        subtitle: 'Thu chi • Đối soát • Thống kê Phân tích',
+        label: 'Tài chính',
         href: '/finance',
-        matchPaths: ['/finance', '/reports', '/analytics'],
-        icon: Receipt,
+        matchPaths: ['/finance'],
+        icon: Wallet,
         theme: {
           accent: '#7C3AED',
           bgSoft: '#F5F3FF',
@@ -221,20 +314,16 @@ const MENU_GROUPS: MenuGroup[] = [
           glow: 'rgba(124, 58, 237, 0.22)',
         },
         subItems: [
-          { label: 'Tài chính, Công nợ & Đối soát 3 bước', href: '/finance' },
-          { label: 'Tài trợ Vốn Chuỗi cung ứng', href: '/finance/scf', tag: 'Ứng vốn' },
-          { label: 'Báo cáo Thống kê Vận tải & Giao hàng đúng hẹn', href: '/reports', tag: 'Thống kê' },
-          { label: 'Kiểm toán Phát thải Môi trường Xanh', href: '/analytics/esg', tag: 'Môi trường' },
+          { label: 'Thu chi & công nợ', href: '/finance' },
+          { label: 'Tạm ứng vốn', href: '/finance/scf' },
         ],
       },
       {
         id: 'system',
-        label: 'Quản trị Hệ thống',
-        subtitle: '12 Hạng mục Cài đặt • Phân quyền • Nhật ký',
+        label: 'Cài đặt hệ thống',
         href: '/settings',
-        matchPaths: ['/settings', '/notifications'],
-        icon: ShieldCheck,
-        badge: 'v2.2',
+        matchPaths: ['/settings', '/profile'],
+        icon: Settings,
         theme: {
           accent: '#334155',
           bgSoft: '#F1F5F9',
@@ -242,32 +331,62 @@ const MENU_GROUPS: MenuGroup[] = [
           glow: 'rgba(51, 65, 85, 0.22)',
         },
         subItems: [
-          { label: 'Trung tâm 12 Hạng mục Cài đặt', href: '/settings', tag: 'v2.2' },
-          { label: 'Trình thiết kế Bảng tính Dự toán (4 Ngành)', href: '/settings/cpq-templates', tag: 'Mẫu bảng' },
-          { label: 'Trình thiết kế Công thức Tính toán Động', href: '/settings/formula-engine', tag: 'Công thức' },
-          { label: 'Chính sách Giá bán, Chiết khấu & Bậc thang', href: '/settings/pricing-policies', tag: 'Bảng giá' },
-          { label: 'Mẫu in Chứng từ & Trường dữ liệu Tùy chỉnh', href: '/settings/custom-fields', tag: 'Mẫu in' },
-          { label: 'Phân quyền 8 Vai trò & Nhật ký Hệ thống', href: '/settings/audit-logs' },
+          { label: 'Tất cả cài đặt', href: '/settings' },
+          { label: 'Tài khoản & phân quyền', href: '/settings/users' },
+          { label: 'Dữ liệu dùng chung', href: '/settings/master-data' },
+          { label: 'Quản lý mã hàng', href: '/settings/items' },
+          { label: 'Mẫu bảng báo giá', href: '/settings/cpq-templates' },
+          { label: 'Công thức tính toán', href: '/settings/formula-engine' },
+          { label: 'Bảng giá & chiết khấu', href: '/settings/pricing-policies' },
+          { label: 'Quy tắc chia hàng', href: '/settings/allocation-rules' },
+          { label: 'Mẫu in & ô nhập thêm', href: '/settings/custom-fields' },
+          { label: 'Kết nối ứng dụng ngoài', href: '/settings/integrations' },
+          { label: 'Cài đặt thông báo', href: '/settings/notifications' },
+          { label: 'Lịch sử thao tác', href: '/settings/audit-logs' },
+          { label: 'Hồ sơ của tôi', href: '/profile' },
         ],
       },
     ],
   },
 ];
 
+function findActiveItemId(pathname: string | null): string | null {
+  if (!pathname) return null;
+  for (const group of MENU_GROUPS) {
+    for (const item of group.items) {
+      const matched = item.matchPaths.some(
+        (p) => pathname === p || (p !== '/' && pathname.startsWith(p + '/')),
+      );
+      if (matched) return item.id;
+    }
+  }
+  return null;
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [mobileOpen, setMobileOpen] = useState<boolean>(false);
+  const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [userName, setUserName] = useState<string>('Quản trị viên');
   const [userRole, setUserRole] = useState<string>('ADMIN');
   const [hoveredTooltip, setHoveredTooltip] = useState<{
     groupName: string;
     label: string;
     badge?: string;
-    accent: string;
     top: number;
   } | null>(null);
+
+  useEffect(() => {
+    const activeId = findActiveItemId(pathname);
+    if (activeId) {
+      setOpenIds((prev) => (prev[activeId] ? prev : { [activeId]: true }));
+    }
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -303,18 +422,28 @@ export default function Sidebar() {
     });
   };
 
+  const toggleSubMenu = (id: string) => {
+    setOpenIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   useEffect(() => {
     const handleExternalToggle = () => toggleExpand();
+    const handleMobileOpen = () => setMobileOpen(true);
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleExpand();
       }
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+      }
     };
     window.addEventListener('sago-toggle-sidebar', handleExternalToggle);
+    window.addEventListener('sago-open-mobile-sidebar', handleMobileOpen);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('sago-toggle-sidebar', handleExternalToggle);
+      window.removeEventListener('sago-open-mobile-sidebar', handleMobileOpen);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
@@ -334,15 +463,40 @@ export default function Sidebar() {
     router.push('/auth/login');
   };
 
+  const sidebarWide = isExpanded || mobileOpen;
+
   return (
     <>
+      {/* Nút mở menu trên Điện thoại / Tablet (< 1024px) */}
+      {!mobileOpen && (
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Mở menu điều hướng"
+          className="lg:hidden fixed top-2.5 left-2.5 z-40 w-9 h-9 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-md text-slate-700 hover:text-blue-600 flex items-center justify-center cursor-pointer"
+        >
+          <Menu className="w-4.5 h-4.5" />
+        </button>
+      )}
+
+      {/* Lớp nền mờ khi mở Drawer trên Điện thoại / Tablet */}
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          className="lg:hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px]"
+          aria-hidden="true"
+        />
+      )}
+
       <aside
         aria-label="Thanh điều hướng hệ thống"
         onScroll={() => {
           if (hoveredTooltip) setHoveredTooltip(null);
         }}
-        className={`relative h-screen shrink-0 flex flex-col justify-between bg-white/95 backdrop-blur-2xl saturate-150 border-r border-slate-200 shadow-[6px_0_24px_-8px_rgba(15,23,42,0.06)] transition-all duration-300 z-30 select-none ${
-          isExpanded ? 'w-max min-w-[260px]' : 'w-[64px]'
+        className={`fixed lg:relative inset-y-0 left-0 h-dvh shrink-0 flex flex-col justify-between bg-white/95 backdrop-blur-2xl saturate-150 border-r border-slate-200 shadow-[6px_0_24px_-8px_rgba(15,23,42,0.06)] transition-transform lg:transition-all duration-300 z-50 lg:z-30 select-none overflow-x-hidden ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        } ${
+          sidebarWide ? 'w-[264px] max-w-[85vw] lg:w-[244px] lg:min-w-[244px]' : 'lg:w-[64px]'
         }`}
       >
         {/* 1. BRAND HEADER */}
@@ -353,11 +507,11 @@ export default function Sidebar() {
               isExpanded ? '' : 'mx-auto justify-center'
             }`}
           >
-            <div
-              className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#1E3A8A] text-white border border-blue-400/50 font-black text-xs flex items-center justify-center shadow-[0_4px_12px_-2px_rgba(37,99,235,0.38)] shrink-0"
-            >
-              SG
-            </div>
+            <img
+              src="/sago-logo.png"
+              alt="SAGO Logo"
+              className="w-9 h-9 object-contain shrink-0 drop-shadow-xs"
+            />
             {isExpanded && (
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -380,11 +534,19 @@ export default function Sidebar() {
               type="button"
               onClick={toggleExpand}
               title="Thu gọn menu (Ctrl + B)"
-              className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-blue-600 flex items-center justify-center transition cursor-pointer shrink-0"
+              className="hidden lg:flex w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-blue-600 items-center justify-center transition cursor-pointer shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Đóng menu"
+            className="lg:hidden w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 flex items-center justify-center transition cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {!isExpanded && (
@@ -401,11 +563,11 @@ export default function Sidebar() {
         )}
 
         {/* 2. SCROLLABLE NAVIGATION ITEMS */}
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 no-scrollbar">
+        <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-3 no-scrollbar">
           {MENU_GROUPS.map((group, gIdx) => (
             <div key={group.group}>
               {isExpanded ? (
-                <div className="px-2.5 mb-1.5 flex items-center gap-1.5">
+                <div className="px-2.5 mb-1 flex items-center gap-1.5">
                   <span
                     style={{ backgroundColor: group.groupColor }}
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -418,31 +580,19 @@ export default function Sidebar() {
                 gIdx > 0 && <div className="w-6 h-px bg-slate-200 mx-auto my-2" />
               )}
 
-              <div className={isExpanded ? 'space-y-1' : 'space-y-2 flex flex-col items-center'}>
+              <div className={isExpanded ? 'space-y-0.5' : 'space-y-2 flex flex-col items-center'}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isItemActive(item);
+                  const isOpen = !!openIds[item.id];
                   const { accent, bgSoft, borderSoft, glow } = item.theme;
 
                   return (
-                    <div key={item.id} className={isExpanded ? 'space-y-1' : 'flex justify-center w-full'}>
-                      <Link
-                        href={item.href}
-                        onMouseEnter={
-                          !isExpanded
-                            ? (e) => {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setHoveredTooltip({
-                                  groupName: group.group,
-                                  label: item.label,
-                                  badge: item.badge,
-                                  accent,
-                                  top: rect.top + rect.height / 2,
-                                });
-                              }
-                            : undefined
-                        }
-                        onMouseLeave={!isExpanded ? () => setHoveredTooltip(null) : undefined}
+                    <div
+                      key={item.id}
+                      className={isExpanded ? 'space-y-0.5' : 'flex justify-center w-full'}
+                    >
+                      <div
                         style={{
                           backgroundColor: active
                             ? isExpanded
@@ -466,10 +616,10 @@ export default function Sidebar() {
                         }}
                         className={`relative flex items-center ${
                           isExpanded
-                            ? 'justify-between px-2.5 py-2 rounded-xl border w-full'
+                            ? 'justify-between px-2 py-1.5 rounded-xl border w-full'
                             : 'justify-center w-10 h-10 aspect-square shrink-0 rounded-xl border hover:scale-105'
                         } transition-all duration-150 group ${
-                          !active && isExpanded ? 'hover:bg-slate-100/80 hover:translate-x-0.5' : ''
+                          !active && isExpanded ? 'hover:bg-slate-100/80' : ''
                         }`}
                       >
                         {active && isExpanded && (
@@ -479,9 +629,24 @@ export default function Sidebar() {
                           />
                         )}
 
-                        <div
+                        <Link
+                          href={item.href}
+                          onMouseEnter={
+                            !isExpanded
+                              ? (e) => {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setHoveredTooltip({
+                                    groupName: group.group,
+                                    label: item.label,
+                                    badge: item.badge,
+                                    top: rect.top + rect.height / 2,
+                                  });
+                                }
+                              : undefined
+                          }
+                          onMouseLeave={!isExpanded ? () => setHoveredTooltip(null) : undefined}
                           className={`flex items-center ${
-                            isExpanded ? 'gap-2.5 min-w-0 flex-1' : 'justify-center w-full h-full'
+                            isExpanded ? 'gap-2 min-w-0 flex-1' : 'justify-center w-full h-full'
                           }`}
                         >
                           <div
@@ -494,29 +659,27 @@ export default function Sidebar() {
                               borderColor: isExpanded && !active ? borderSoft : 'transparent',
                             }}
                             className={`${
-                              isExpanded ? 'w-8 h-8 rounded-lg border' : 'w-5 h-5'
+                              isExpanded ? 'w-7 h-7 rounded-lg border' : 'w-5 h-5'
                             } flex items-center justify-center shrink-0 transition-transform group-hover:scale-105`}
                           >
                             <Icon
-                              size={isExpanded ? 16 : 17}
+                              size={isExpanded ? 15 : 17}
                               strokeWidth={active ? 2.3 : 2}
                               color={active ? '#FFFFFF' : accent}
                             />
                           </div>
 
                           {isExpanded && (
-                            <div className="min-w-0 flex-1">
-                              <div
-                                style={{ color: active ? accent : '#0F172A' }}
-                                className={`text-[12.5px] leading-snug whitespace-nowrap ${
-                                  active ? 'font-bold' : 'font-semibold'
-                                }`}
-                              >
-                                {item.label}
-                              </div>
-                            </div>
+                            <span
+                              style={{ color: active ? accent : '#0F172A' }}
+                              className={`min-w-0 flex-1 text-[12px] leading-snug ${
+                                active ? 'font-bold' : 'font-semibold'
+                              }`}
+                            >
+                              {item.label}
+                            </span>
                           )}
-                        </div>
+                        </Link>
 
                         {isExpanded && item.badge && (
                           <span
@@ -525,10 +688,25 @@ export default function Sidebar() {
                               color: accent,
                               borderColor: borderSoft,
                             }}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 ml-1"
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ml-1 whitespace-nowrap"
                           >
                             {item.badge}
                           </span>
+                        )}
+
+                        {isExpanded && item.subItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleSubMenu(item.id)}
+                            aria-label={isOpen ? `Thu gọn ${item.label}` : `Mở rộng ${item.label}`}
+                            className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-white/70 shrink-0 cursor-pointer transition"
+                          >
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                isOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
                         )}
 
                         {!isExpanded && item.badge && !active && (
@@ -537,13 +715,19 @@ export default function Sidebar() {
                             className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white shadow-2xs"
                           />
                         )}
-                      </Link>
+                      </div>
 
-                      {/* SUB-MENU XỔ XUỐNG KHI ĐANG Ở PHÂN HỆ ĐÓ */}
-                      {active && isExpanded && item.subItems && item.subItems.length > 0 && (
-                        <div className="pl-5 pr-1 py-1 space-y-0.5 border-l-2 border-slate-200 ml-4">
+                      {/* MENU CON (Bấm mũi tên để mở/đóng; mặc định tự mở mục đang đứng) */}
+                      {isOpen && isExpanded && item.subItems.length > 0 && (
+                        <div className="pl-2.5 pr-1 py-1 space-y-0.5 border-l-2 border-slate-200 ml-3">
                           {item.subItems.map((sub) => {
-                            const subActive = pathname === sub.href;
+                            const currentStatusParam = searchParams.get('status');
+                            const subActive = sub.href.includes('?')
+                              ? `${pathname}?${searchParams.toString()}` === sub.href ||
+                                (sub.href.startsWith(`${pathname}?`) &&
+                                  sub.href.split('?')[1] === `status=${currentStatusParam || ''}`)
+                              : pathname === sub.href &&
+                                !(sub.href === '/orders' && currentStatusParam === 'PENDING_REVIEW');
                             return (
                               <Link
                                 key={sub.href}
@@ -552,24 +736,13 @@ export default function Sidebar() {
                                   color: subActive ? accent : '#334155',
                                   backgroundColor: subActive ? bgSoft : 'transparent',
                                 }}
-                                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11.5px] transition ${
+                                className={`flex items-center px-2 py-1.5 rounded-lg text-[11px] leading-snug transition ${
                                   subActive
                                     ? 'font-bold shadow-2xs'
                                     : 'font-medium hover:bg-slate-100/80 hover:text-slate-900'
                                 }`}
                               >
-                                <span className="whitespace-nowrap">{sub.label}</span>
-                                {sub.tag && (
-                                  <span
-                                    style={{
-                                      borderColor: borderSoft,
-                                      color: accent,
-                                    }}
-                                    className="px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-white border shrink-0 ml-1.5"
-                                  >
-                                    {sub.tag}
-                                  </span>
-                                )}
+                                <span className="min-w-0 flex-1">{sub.label}</span>
                               </Link>
                             );
                           })}
@@ -586,15 +759,17 @@ export default function Sidebar() {
         {/* 3. BOTTOM USER CARD & LOGOUT */}
         <div className="p-2.5 border-t border-slate-200/80 bg-slate-50/80 backdrop-blur-md shrink-0">
           {isExpanded ? (
-            <div className="flex items-center justify-between px-2.5 py-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white border border-blue-400/50 font-bold text-xs flex items-center justify-center shrink-0">
                   {userName.charAt(0).toUpperCase()}
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 whitespace-nowrap">{userName}</div>
-                  <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-                    Vai trò: {userRole}
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11.5px] font-bold text-slate-900 leading-tight break-words">
+                    {userName}
+                  </div>
+                  <div className="text-[9.5px] font-semibold text-slate-500 uppercase tracking-wide leading-tight mt-0.5 break-words">
+                    {userRole}
                   </div>
                 </div>
               </div>

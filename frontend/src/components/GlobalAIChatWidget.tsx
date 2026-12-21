@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { getStoredToken } from '../lib/api';
 import {
   X,
   Send,
@@ -235,12 +236,26 @@ export default function GlobalAIChatWidget() {
     try {
       const formData = new FormData();
       formData.append('message', text || 'Bóc tách toàn bộ thông tin chi tiết');
+      formData.append(
+        'history',
+        JSON.stringify(
+          messages.slice(-8).map((m) => ({
+            role: m.sender,
+            content: m.text,
+          })),
+        ),
+      );
       if (fileToUpload) {
         formData.append('file', fileToUpload);
       }
 
+      const token = getStoredToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
+        headers,
         body: formData,
       });
 
@@ -317,7 +332,7 @@ export default function GlobalAIChatWidget() {
             const f = e.dataTransfer.files?.[0];
             if (f) setAttachedFile(f);
           }}
-          className="fixed bottom-5 right-5 z-50 w-[95vw] sm:w-[440px] h-[560px] max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fadeInUp"
+          className="fixed inset-2 sm:inset-auto sm:bottom-5 sm:right-5 z-50 w-auto sm:w-[440px] h-[calc(100dvh-16px)] sm:h-[560px] max-h-[calc(100dvh-16px)] sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fadeInUp"
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white px-4 py-3 flex items-center justify-between border-b border-blue-400/30 shadow-sm">
@@ -421,22 +436,28 @@ export default function GlobalAIChatWidget() {
           {/* Quick prompt suggestions */}
           <div className="px-3 py-1.5 bg-slate-100/80 border-t border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[10.5px]">
             <button
-              onClick={() => handleSend('Bóc tách toàn bộ 18 trang bản vẽ cửa nhôm Xingfa')}
+              onClick={() => handleSend('Tổng quan kho hàng và tồn kho hiện tại')}
               className="px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer font-medium"
             >
-              📐 Bản vẽ Xingfa 18 trang
+              📦 Tổng quan kho
             </button>
             <button
-              onClick={() => handleSend('Cửa S3T2 kích thước bao nhiêu, dùng kính gì?')}
+              onClick={() => handleSend('Kiểm tra công nợ khách hàng hiện tại')}
               className="px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer font-medium"
             >
-              🔍 Chi tiết cửa S3T2
+              💳 Công nợ khách hàng
             </button>
             <button
-              onClick={() => handleSend('Vật tư nào đã có sẵn trong kho SAGO?')}
+              onClick={() => handleSend('Doanh thu và tổng số đơn hàng hiện tại')}
               className="px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer font-medium"
             >
-              🟢 Hàng có sẵn kho SAGO
+              📈 Doanh thu & đơn hàng
+            </button>
+            <button
+              onClick={() => handleSend('Giá bán và tồn kho mã A010107-01')}
+              className="px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer font-medium"
+            >
+              🔍 Tra mã A010107-01
             </button>
           </div>
 

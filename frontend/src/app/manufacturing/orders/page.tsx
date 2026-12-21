@@ -28,47 +28,10 @@ interface ManufacturingOrderRow {
   progressPercent: number;
 }
 
-const INITIAL_MOS: ManufacturingOrderRow[] = [
-  {
-    id: 'MO-01',
-    moCode: 'MO-202610-041',
-    soCode: 'SO-202610-0018',
-    productName: 'Bản mã chân cột thép SS400 (300×300×16mm đột 4 lỗ Ø24)',
-    qtyRequired: '120 Tấm (1,356 kg)',
-    startDate: '24/10/2026 07:30',
-    dueDate: '25/10/2026 17:00',
-    workCenter: 'Tổ Cắt Laser CNC #01 ➔ Tổ Đột Chấn',
-    status: 'IN_PROGRESS',
-    progressPercent: 78,
-  },
-  {
-    id: 'MO-02',
-    moCode: 'MO-202610-042',
-    soCode: 'SO-202610-0018',
-    productName: 'Dầm chữ I200×100×5.5×8 Q345B (Hàn gân & Sơn Alkyd 2 lớp)',
-    qtyRequired: '20 Cây (2,560 kg)',
-    startDate: '24/10/2026 08:00',
-    dueDate: '26/10/2026 12:00',
-    workCenter: 'Tổ Hàn Kết cấu AWS ➔ Tổ Sơn',
-    status: 'IN_PROGRESS',
-    progressPercent: 64,
-  },
-  {
-    id: 'MO-03',
-    moCode: 'MO-202610-044',
-    soCode: 'SO-202610-0021',
-    productName: 'Bộ Cửa đi 4 cánh Nhôm Xingfa hệ 55 màu xám ghi',
-    qtyRequired: '35 Bộ',
-    startDate: '25/10/2026 08:00',
-    dueDate: '28/10/2026 17:00',
-    workCenter: 'Chuyền Cắt Phay & Ép góc Nhôm',
-    status: 'DRAFT',
-    progressPercent: 0,
-  },
-];
+
 
 export default function ManufacturingOrdersListPage() {
-  const [mos, setMos] = useState<ManufacturingOrderRow[]>(INITIAL_MOS);
+  const [mos, setMos] = useState<ManufacturingOrderRow[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,7 +54,7 @@ export default function ManufacturingOrdersListPage() {
             status: (r.status as ManufacturingOrderRow['status']) || 'IN_PROGRESS',
             progressPercent: Number(r.progressPercent ?? 65),
           }));
-          setMos([...mapped, ...INITIAL_MOS]);
+          setMos(mapped);
         }
       })
       .catch(() => {});

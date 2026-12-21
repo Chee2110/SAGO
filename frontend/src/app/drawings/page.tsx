@@ -21,9 +21,9 @@ export default function DrawingsBosolWorkspacePage() {
   }, []);
 
   return (
-    <div className="relative w-full h-screen bg-white overflow-hidden">
-      {/* Nút nhỏ góc trên giữa / phải để chuyển nhanh sang bảng Đối chiếu Kho SAGO (4.798 mã) khi cần */}
-      <div className="fixed bottom-4 left-20 z-40 hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 backdrop-blur-sm border border-slate-200 shadow-md text-[11px]">
+    <div className="relative w-full h-dvh bg-white overflow-hidden">
+      {/* Nút nhỏ góc dưới trái vùng BOSOL để chuyển nhanh sang bảng Đối chiếu Kho SAGO (4.798 mã) khi cần */}
+      <div className="absolute bottom-3 left-4 z-40 hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 backdrop-blur-sm border border-slate-200 shadow-md text-[11px]">
         <span
           className={`w-2 h-2 rounded-full ${
             online === true

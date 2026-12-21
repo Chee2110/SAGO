@@ -1,4 +1,5 @@
 ﻿'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -29,59 +30,10 @@ interface MrpRow {
   linkedOrders: string;
 }
 
-const INITIAL_MRP: MrpRow[] = [
-  {
-    sku: 'TP-SS400-T10',
-    materialName: 'Thép tấm cán nóng SS400 dày 10mm (1500×6000)',
-    uom: 'Tấm',
-    grossRequirement: 185,
-    availableStock: 92,
-    inTransitPo: 30,
-    safetyStock: 25,
-    netShortage: 88,
-    suggestedAction: 'CREATE_PR',
-    linkedOrders: 'SO-202611-0001, SO-202611-0004',
-  },
-  {
-    sku: 'ALU-6063-T5',
-    materialName: 'Phôi Nhôm thanh định hình 6063-T5 (Dài 6m)',
-    uom: 'Cây',
-    grossRequirement: 420,
-    availableStock: 310,
-    inTransitPo: 150,
-    safetyStock: 40,
-    netShortage: 0,
-    suggestedAction: 'SUFFICIENT',
-    linkedOrders: 'SO-202611-0001, SO-202611-0002',
-  },
-  {
-    sku: 'PAINT-JOTUN-7035',
-    materialName: 'Sơn tĩnh điện Jotun порошок RAL 7035 (Thùng 20Kg)',
-    uom: 'Thùng',
-    grossRequirement: 65,
-    availableStock: 28,
-    inTransitPo: 0,
-    safetyStock: 15,
-    netShortage: 52,
-    suggestedAction: 'CREATE_PR',
-    linkedOrders: 'MO-2026-089, MO-2026-091',
-  },
-  {
-    sku: 'GLASS-TEMPER-12MM',
-    materialName: 'Kính cường lực an toàn phôi Việt Nhật dày 12mm',
-    uom: 'Tấm',
-    grossRequirement: 120,
-    availableStock: 45,
-    inTransitPo: 40,
-    safetyStock: 15,
-    netShortage: 50,
-    suggestedAction: 'CREATE_PR',
-    linkedOrders: 'SO-202611-0003',
-  },
-];
+
 
 export default function MrpAndCapacityPlanningPage() {
-  const [mrpRows, setMrpRows] = useState<MrpRow[]>(INITIAL_MRP);
+  const [mrpRows, setMrpRows] = usePgDataset<MrpRow>('PLANNING_MRP');
   const [createdPrSkus, setCreatedPrSkus] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 

@@ -565,3 +565,69 @@ button:not(:disabled):active {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ============================================================================
+   8. GLOBAL RESPONSIVE LAYER (PHONE / TABLET / LAPTOP / ULTRAWIDE)
+   Giữ nguyên 100% giao diện PC (>= 1024px); tối ưu mượt trên mobile & tablet
+   ============================================================================ */
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+/* Cho phép mọi bảng rộng cuộn ngang bằng cảm ứng mà không làm vỡ khung trang */
+.sago-classic-theme main .overflow-x-auto,
+.sago-classic-theme main [class*="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+@media (max-width: 1023px) {
+  /* Chừa khoảng nhỏ phía trên để không dính nút menu hamburger góc trái */
+  .sago-classic-theme main {
+    overflow-x: hidden !important;
+  }
+
+  /* Nếu trang không có Header riêng (/products có Header) và không phải màn full-bleed 3D/iframe */
+  .sago-classic-theme main > div > div:first-child:not(.h-screen):not(.h-dvh):not([class*="h-screen"]):not([class*="h-dvh"]) {
+    padding-top: 3.25rem;
+  }
+
+  /* Bọc cuộn an toàn cho các panel trắng/thẻ chứa bảng */
+  .sago-classic-theme main .sago-white-surface,
+  .sago-classic-theme main .sago-glass-panel {
+    max-width: 100% !important;
+  }
+
+  /* Đảm bảo bảng nhiều cột (table-fixed) giữ đủ độ rộng chữ khi cuộn ngang trên tablet/mobile */
+  .sago-classic-theme main .overflow-x-auto > table:not([data-no-enhance="true"]) {
+    min-width: 1040px;
+  }
+
+  /* Nút bấm dễ chạm trên màn hình cảm ứng */
+  .sago-classic-theme main button[class*="px-"]:not([data-interactive="true"] *) {
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 639px) {
+  .sago-classic-theme main table th,
+  .sago-classic-theme main table td {
+    padding: 0.45rem 0.55rem !important;
+    font-size: 0.72rem !important;
+  }
+
+  /* Cho phép cụm nút toolbar tự xuống dòng gọn trên điện thoại */
+  .sago-classic-theme main .sago-glass-panel,
+  .sago-classic-theme main .sago-white-surface {
+    border-radius: 0.875rem !important;
+  }
+}
+
+/* Ẩn nhẹ tay kéo cột mảnh trên thiết bị cảm ứng thuần */
+@media (pointer: coarse) {
+  .sago-col-resizer {
+    display: none !important;
+  }
+}

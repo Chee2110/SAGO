@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
@@ -40,65 +41,13 @@ interface DowntimeTicket {
   downtimeMinutes: number;
 }
 
-const INITIAL_ASSETS: ToolingAsset[] = [
-  {
-    id: "tl-1",
-    code: "MOLD-PUNCH-01",
-    name: "Bộ chày cối đột lỗ Oval 12x25 Amada",
-    machineCenter: "CNC-PUNCH-02",
-    currentShots: 48200,
-    maxShotsLimit: 50000,
-    lastMaintenance: "10/03/2026",
-    status: "WARNING_PM",
-  },
-  {
-    id: "tl-2",
-    code: "NOZZLE-LASER-12KW",
-    name: "Đầu cắt & Thấu kính hội tụ Laser Bystronic 12kW",
-    machineCenter: "LASER-01",
-    currentShots: 19400,
-    maxShotsLimit: 35000,
-    lastMaintenance: "20/03/2026",
-    status: "HEALTHY",
-  },
-  {
-    id: "tl-3",
-    code: "DIE-BEND-V16",
-    name: "Khuôn chấn chữ V16x88° dài 3000mm",
-    machineCenter: "BEND-CNC-01",
-    currentShots: 101200,
-    maxShotsLimit: 100000,
-    lastMaintenance: "15/01/2026",
-    status: "LOCKED_OVERDUE",
-  },
-];
 
-const INITIAL_TICKETS: DowntimeTicket[] = [
-  {
-    id: "dt-1",
-    ticketNo: "MNT-2026-041",
-    machine: "BEND-CNC-01 (Chấn Amada 130T)",
-    symptom: "Cảnh báo áp suất thủy lực trục Y1 dao động ±15 bar",
-    priority: "CRITICAL",
-    reportedBy: "Tổ trưởng Nguyễn Văn Hùng",
-    status: "IN_REPAIR",
-    downtimeMinutes: 42,
-  },
-  {
-    id: "dt-2",
-    ticketNo: "MNT-2026-039",
-    machine: "LASER-02 (Cắt Fiber 6kW)",
-    symptom: "Thay kính bảo vệ dưới (Protective Window) định kỳ",
-    priority: "NORMAL",
-    reportedBy: "KTV Bảo trì Lê Tuấn",
-    status: "RESOLVED",
-    downtimeMinutes: 18,
-  },
-];
+
+
 
 export default function MaintenanceCmmsPage() {
-  const [assets, setAssets] = useState<ToolingAsset[]>(INITIAL_ASSETS);
-  const [tickets, setTickets] = useState<DowntimeTicket[]>(INITIAL_TICKETS);
+  const [assets, setAssets] = usePgDataset<ToolingAsset>('MAINTENANCE_ASSETS');
+  const [tickets, setTickets] = usePgDataset<DowntimeTicket>('MAINTENANCE_TICKETS');
 
   useEffect(() => {
     apiFetch<any[]>("/maintenance/machines")

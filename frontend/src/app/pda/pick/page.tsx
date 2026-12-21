@@ -1,4 +1,5 @@
-﻿'use client';
+'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -29,53 +30,10 @@ interface PickStop {
   picked: boolean;
 }
 
-const INITIAL_PICK_WAVE: PickStop[] = [
-  {
-    step: 1,
-    binCode: 'KHO-A-01-01',
-    aisleZone: 'Dãy A1 • Tầng 1 (Gần Cửa Xuất Dock 1)',
-    sku: 'TP-SS400-T10',
-    itemName: 'Thép tấm cán nóng SS400 dày 10mm (1500×6000)',
-    requiredLot: 'LOT-20261012-HP01',
-    fefoExpiryOrDate: 'Nhập kho: 12/10/2026 (Ưu tiên FIFO #1)',
-    pickPrimaryQty: 8,
-    primaryUom: 'Tấm',
-    pickWeightKg: 5652,
-    orderNumber: 'SO-202611-0001',
-    picked: false,
-  },
-  {
-    step: 2,
-    binCode: 'KHO-A-02-01',
-    aisleZone: 'Dãy A2 • Tầng 1 (Kệ Cantilever Nhôm)',
-    sku: 'ALU-6063-T5',
-    itemName: 'Thanh nhôm định hình Hệ 65 Anodized (Dài 6m)',
-    requiredLot: 'LOT-20261018-DA04',
-    fefoExpiryOrDate: 'Nhập kho: 18/10/2026 (Ưu tiên FIFO #1)',
-    pickPrimaryQty: 60,
-    primaryUom: 'Cây',
-    pickWeightKg: 522,
-    orderNumber: 'SO-202611-0001',
-    picked: false,
-  },
-  {
-    step: 3,
-    binCode: 'KHO-B-03-02',
-    aisleZone: 'Kho B • Kệ Hóa chất & Sơn (Kiểm soát FEFO)',
-    sku: 'PAINT-JOTUN-7035',
-    itemName: 'Sơn tĩnh điện Jotun порошок RAL 7035 (Thùng 20Kg)',
-    requiredLot: 'LOT-202605-JT09',
-    fefoExpiryOrDate: 'Hạn dùng: 15/12/2026 (Bắt buộc xuất trước theo FEFO)',
-    pickPrimaryQty: 12,
-    primaryUom: 'Thùng',
-    pickWeightKg: 240,
-    orderNumber: 'MO-202611-0001',
-    picked: false,
-  },
-];
+
 
 export default function PdaGuidedPickingPage() {
-  const [stops, setStops] = useState<PickStop[]>(INITIAL_PICK_WAVE);
+  const [stops, setStops] = usePgDataset<PickStop>('PDA_PICK_PICK_WAVE');
   const [activeStep, setActiveStep] = useState<number>(1);
   const [scannedBin, setScannedBin] = useState<string>('KHO-A-01-01');
   const [scannedLot, setScannedLot] = useState<string>('LOT-20261012-HP01');
@@ -129,6 +87,14 @@ export default function PdaGuidedPickingPage() {
       handleSelectStep(nextUnpicked);
     }
   };
+
+  if (!currentStop) {
+    return (
+      <div className="p-8 text-center text-xs font-medium text-slate-500">
+        Đang tải dữ liệu từ PostgreSQL...
+      </div>
+    );
+  }
 
   return (
     <div className="p-5 max-w-5xl mx-auto space-y-5">

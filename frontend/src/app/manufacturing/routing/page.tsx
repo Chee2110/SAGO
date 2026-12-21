@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -15,47 +16,10 @@ interface RoutingStepSpec {
   workerGradeRequired: string;
 }
 
-const INITIAL_ROUTING: RoutingStepSpec[] = [
-  {
-    stepNo: 10,
-    operationCode: 'OP-10-LASER',
-    operationName: 'Cắt phôi Laser Fiber CNC & Khắc mã QR định danh',
-    machineGroup: 'Máy Cắt Laser 12kW',
-    setupTimeMins: 20,
-    cycleTimeMinsPerUnit: 3.5,
-    workerGradeRequired: 'Thợ CNC Bậc 4/7',
-  },
-  {
-    stepNo: 20,
-    operationCode: 'OP-20-BEND',
-    operationName: 'Chấn định hình thủy lực & Đột lỗ bản mã',
-    machineGroup: 'Máy Chấn Amada 160T',
-    setupTimeMins: 35,
-    cycleTimeMinsPerUnit: 2.2,
-    workerGradeRequired: 'Thợ Cơ khí Bậc 4/7',
-  },
-  {
-    stepNo: 30,
-    operationCode: 'OP-30-WELD',
-    operationName: 'Hàn kết cấu CO2 / MIG tiêu chuẩn AWS D1.1',
-    machineGroup: 'Robot Hàn Yaskawa / Trạm Hàn',
-    setupTimeMins: 25,
-    cycleTimeMinsPerUnit: 8.0,
-    workerGradeRequired: 'Thợ Hàn Chứng chỉ 3G/6G',
-  },
-  {
-    stepNo: 40,
-    operationCode: 'OP-40-COAT',
-    operationName: 'Phun bi làm sạch Sa 2.5 & Sơn tĩnh điện 2 lớp',
-    machineGroup: 'Dây chuyền Sơn Tĩnh điện',
-    setupTimeMins: 30,
-    cycleTimeMinsPerUnit: 4.0,
-    workerGradeRequired: 'Thợ Sơn Bậc 3/7',
-  },
-];
+
 
 export default function RoutingMasterPage() {
-  const [steps, setSteps] = useState<RoutingStepSpec[]>(INITIAL_ROUTING);
+  const [steps, setSteps] = usePgDataset<RoutingStepSpec>('MANUFACTURING_ROUTING_ROUTING');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

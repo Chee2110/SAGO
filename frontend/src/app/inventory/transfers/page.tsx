@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { emitDeptActivity } from '../../../lib/deptActivityBus';
@@ -20,37 +21,10 @@ interface TransferRecord {
   createdAt: string;
 }
 
-const INITIAL_TRANSFERS: TransferRecord[] = [
-  {
-    id: 'TR-01',
-    transferCode: 'TRF-202610-019',
-    sourceLocation: 'Kho Trung tâm VSIP (Rack A-04)',
-    targetLocation: 'Kho Phân xưởng Cắt CNC (Buffer B-01)',
-    sku: 'TP-SS400-T10',
-    itemName: 'Thép tấm cán nóng SS400 dày 10mm',
-    qtyPrimary: '12 Tấm',
-    qtySecondaryKg: 8478,
-    operator: 'Phạm Hữu Nghĩa (Xe nâng #FL-02)',
-    status: 'COMPLETED',
-    createdAt: '24/10/2026 13:40',
-  },
-  {
-    id: 'TR-02',
-    transferCode: 'TRF-202610-020',
-    sourceLocation: 'Kho Kết cấu Biên Hòa (Rack C-01)',
-    targetLocation: 'Kho Trung tâm VSIP (Rack B-05)',
-    sku: 'TH-I-200X100',
-    itemName: 'Thép hình chữ I200x100 Q345B (Cây 6m)',
-    qtyPrimary: '25 Cây',
-    qtySecondaryKg: 3200,
-    operator: 'Trần Quốc Bảo (51C-982.15)',
-    status: 'IN_TRANSIT',
-    createdAt: '24/10/2026 14:15',
-  },
-];
+
 
 export default function InternalStockTransferPage() {
-  const [transfers, setTransfers] = useState<TransferRecord[]>(INITIAL_TRANSFERS);
+  const [transfers, setTransfers] = usePgDataset<TransferRecord>('INVENTORY_TRANSFERS_TRANSFERS');
   const [sourceLoc, setSourceLoc] = useState('Kho Trung tâm VSIP (Rack A-04)');
   const [targetLoc, setTargetLoc] = useState('Kho Phân xưởng Hàn (Buffer H-02)');
   const [sku, setSku] = useState('TP-SS400-T10');

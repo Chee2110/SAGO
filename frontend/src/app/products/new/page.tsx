@@ -1202,7 +1202,7 @@ export default function AddOrEditProductPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 <div>
                   <label className="block text-[10px] font-extrabold text-emerald-800 mb-0.5 truncate">
                     36. Tồn kho

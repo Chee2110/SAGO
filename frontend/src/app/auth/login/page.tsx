@@ -100,8 +100,12 @@ export default function LoginPage() {
         <div className="lg:col-span-5 bg-slate-900 text-white p-8 flex flex-col justify-between relative overflow-hidden">
           <div className="space-y-4 relative z-10">
             <div className="inline-flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-sky-500 text-white font-black text-base flex items-center justify-center shadow-lg">
-                SG
+              <div className="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shadow-lg shrink-0">
+                <img
+                  src="/sago-logo.png"
+                  alt="SAGO Logo"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div>
                 <div className="font-black text-base tracking-tight">SAGO ECOSYSTEM v2.2</div>

@@ -40,75 +40,10 @@ interface InspectionRecord {
   timestamp: string;
 }
 
-const INITIAL_RECORDS: InspectionRecord[] = [
-  {
-    id: "qc-1",
-    code: "FAI-2026-0891",
-    stage: "FAI",
-    refDoc: "MO-2026-0102",
-    sku: "Vỏ tủ điện chống cháy 1200x800x300",
-    lotNo: "LOT-2603-A01",
-    inspector: "KS. Đặng Quốc Huy",
-    sampleQty: 3,
-    passQty: 3,
-    failQty: 0,
-    dimensionSpec: "800.0 ± 0.2mm / Góc chấn 90.0° ± 0.5°",
-    measuredValue: "800.05mm / 90.1°",
-    result: "PASS",
-    timestamp: "10:15 28/03/2026",
-  },
-  {
-    id: "qc-2",
-    code: "IQC-2026-0442",
-    stage: "IQC",
-    refDoc: "GRN-2026-0318",
-    sku: "Thép tấm cán nguội SPCC 1.5x1250x2500",
-    lotNo: "HEAT-POSCO-9981",
-    inspector: "Lê Hoàng Nam",
-    sampleQty: 5,
-    passQty: 5,
-    failQty: 0,
-    dimensionSpec: "Độ dày 1.50 ± 0.05mm / Độ cứng HRB ≤ 60",
-    measuredValue: "1.49mm / HRB 54",
-    result: "PASS",
-    timestamp: "09:30 28/03/2026",
-  },
-  {
-    id: "qc-3",
-    code: "PQC-2026-1120",
-    stage: "PQC",
-    refDoc: "MO-2026-0105",
-    sku: "Khung gá servo CNC 6061-T6",
-    lotNo: "LOT-2603-B09",
-    inspector: "Trần Thanh Tùng",
-    sampleQty: 10,
-    passQty: 8,
-    failQty: 2,
-    dimensionSpec: "Lỗ doa Ø25H7 (+0.021/0)",
-    measuredValue: "Ø25.035mm (Vượt dung sai +0.014mm)",
-    result: "FAIL",
-    timestamp: "08:45 28/03/2026",
-  },
-  {
-    id: "qc-4",
-    code: "OQC-2026-0774",
-    stage: "OQC",
-    refDoc: "DO-2026-0512",
-    sku: "Giá đỡ pin mặt trời mạ kẽm nhúng nóng",
-    lotNo: "LOT-2603-C14",
-    inspector: "KS. Đặng Quốc Huy",
-    sampleQty: 15,
-    passQty: 15,
-    failQty: 0,
-    dimensionSpec: "Lớp mạ kẽm ≥ 75 µm (ASTM A123)",
-    measuredValue: "82.4 µm",
-    result: "PASS",
-    timestamp: "16:40 27/03/2026",
-  },
-];
+
 
 export default function QualityHubPage() {
-  const [records, setRecords] = useState<InspectionRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<InspectionRecord[]>([]);
   const [stageFilter, setStageFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -138,7 +73,7 @@ export default function QualityHubPage() {
             result: (r.result as InspectionRecord["result"]) || "PASS",
             timestamp: "Đồng bộ DB",
           }));
-          setRecords([...mapped, ...INITIAL_RECORDS]);
+          setRecords(mapped);
         }
       })
       .catch(() => {});

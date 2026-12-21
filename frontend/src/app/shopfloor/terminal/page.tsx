@@ -194,7 +194,7 @@ export default function ShopfloorTabletTerminalPage() {
                 <div className="text-xs font-mono text-slate-400 mb-2">
                   Sơ đồ Nesting Tấm SPCC 1.5x1250x2500mm (Hiệu suất điền đầy 89.4%)
                 </div>
-                <div className="grid grid-cols-4 gap-3 p-4 border-2 border-cyan-500/60 rounded-lg bg-slate-950">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 border-2 border-cyan-500/60 rounded-lg bg-slate-950">
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((part) => (
                     <div
                       key={part}

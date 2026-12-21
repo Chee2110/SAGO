@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -34,72 +35,12 @@ interface VehicleSizeRule {
   priorityOrder: number;
 }
 
-const INITIAL_WAREHOUSE_RULES: WarehouseZoneRule[] = [
-  {
-    id: 'WR-01',
-    regionName: 'Vùng Kinh tế Trọng điểm Phía Nam (Đông Nam Bộ)',
-    provinces: 'TP.HCM, Bình Dương, Bà Rịa - Vũng Tàu, Tây Ninh',
-    primaryWarehouse: 'Kho Trung tâm VSIP Bình Dương (WH-VSIP)',
-    fallbackWarehouse: 'Kho Kết cấu Biên Hòa (WH-BH)',
-    shortageAction: 'AUTO_TRANSFER',
-    active: true,
-  },
-  {
-    id: 'WR-02',
-    regionName: 'Hành lang Công nghiệp Đồng Nai & Long Thành',
-    provinces: 'Đồng Nai, Nhơn Trạch, Long Thành, Bình Thuận',
-    primaryWarehouse: 'Kho Kết cấu Biên Hòa (WH-BH)',
-    fallbackWarehouse: 'Kho Trung tâm VSIP Bình Dương (WH-VSIP)',
-    shortageAction: 'SPLIT_ORDER',
-    active: true,
-  },
-  {
-    id: 'WR-03',
-    regionName: 'Vùng Công nghiệp Bắc Bộ (Hà Nội - Bắc Ninh - Hải Phòng)',
-    provinces: 'Hà Nội, Bắc Ninh, Hưng Yên, Hải Phòng, Quảng Ninh',
-    primaryWarehouse: 'Kho Phân phối Bắc Ninh (WH-BN)',
-    fallbackWarehouse: 'Kho Trung tâm VSIP Bình Dương (WH-VSIP)',
-    shortageAction: 'CREATE_PR',
-    active: true,
-  },
-];
-
-const INITIAL_VEHICLE_RULES: VehicleSizeRule[] = [
-  {
-    id: 'VR-01',
-    ruleName: 'Ràng buộc Chiều dài Thép hình / Thép tấm nguyên khổ ≥ 6.0m',
-    conditionDesc: 'Bất kỳ dòng hàng nào có chiều dài L ≥ 6,000 mm hoặc tổng khối lượng > 15 tấn',
-    minLengthMeters: 6.0,
-    maxWeightTons: 32,
-    recommendedVehicleType: 'Xe Đầu kéo Rơ-moóc Sàn 12m hoặc Xe Tải Cẩu Thùng dài ≥ 6.2m',
-    priorityOrder: 1,
-  },
-  {
-    id: 'VR-02',
-    ruleName: 'Đơn Nhôm thanh Xingfa & Cửa thành phẩm (5.8m)',
-    conditionDesc: 'Chiều dài 4.5m – 5.8m, khối lượng từ 2.5 tấn đến 8 tấn, cần giá chữ A chống trầy',
-    minLengthMeters: 4.5,
-    maxWeightTons: 8,
-    recommendedVehicleType: 'Xe Tải Thùng Kín / Mui Bạt 5 Tấn – 8 Tấn (Thùng 6.2m có giá chữ A)',
-    priorityOrder: 2,
-  },
-  {
-    id: 'VR-03',
-    ruleName: 'Đơn Phụ kiện, Bản mã cắt lẻ & Bu lông nội đô (< 2.5 tấn)',
-    conditionDesc: 'Chiều dài < 3.0m, tổng trọng lượng ≤ 2,500 kg, giao vào khu vực giới hạn tải trọng',
-    minLengthMeters: 0,
-    maxWeightTons: 2.5,
-    recommendedVehicleType: 'Xe Tải Nhẹ Nội Đô 1.5 Tấn – 2.4 Tấn (Hoặc đẩy 3PL Ahamove/GHN Heavy)',
-    priorityOrder: 3,
-  },
-];
-
 export default function SmartAllocationRulesPage() {
   const [dispatchMode, setDispatchMode] = useState<'HUMAN_IN_THE_LOOP' | 'AUTO_ASSIGN'>(
     'HUMAN_IN_THE_LOOP',
   );
-  const [whRules, setWhRules] = useState<WarehouseZoneRule[]>(INITIAL_WAREHOUSE_RULES);
-  const [vehicleRules] = useState<VehicleSizeRule[]>(INITIAL_VEHICLE_RULES);
+  const [whRules, setWhRules] = usePgDataset<WarehouseZoneRule>('SETTINGS_ALLOCATION_RULES_WAREHOUSE_RULES');
+  const [vehicleRules] = usePgDataset<VehicleSizeRule>('SETTINGS_ALLOCATION_RULES_VEHICLE_RULES');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -139,17 +80,19 @@ export default function SmartAllocationRulesPage() {
   const runSimulation = () => {
     const wh =
       simProvince === 'Bắc Ninh' || simProvince === 'Hà Nội'
-        ? INITIAL_WAREHOUSE_RULES[2]
+        ? whRules[2] || whRules[0]
         : simProvince === 'Đồng Nai'
-          ? INITIAL_WAREHOUSE_RULES[1]
-          : INITIAL_WAREHOUSE_RULES[0];
+          ? whRules[1] || whRules[0]
+          : whRules[0];
 
-    let vehicle = INITIAL_VEHICLE_RULES[2].recommendedVehicleType;
+    let vehicle = vehicleRules[2]?.recommendedVehicleType || vehicleRules[0]?.recommendedVehicleType || 'Xe tải tiêu chuẩn';
     if (simLengthMm >= 6000 || simWeightKg > 8000) {
-      vehicle = `${INITIAL_VEHICLE_RULES[0].recommendedVehicleType} (Do L=${simLengthMm}mm, W=${simWeightKg}kg)`;
+      vehicle = `${vehicleRules[0]?.recommendedVehicleType || 'Xe đầu kéo / Cẩu'} (Do L=${simLengthMm}mm, W=${simWeightKg}kg)`;
     } else if (simLengthMm >= 4500 || simWeightKg > 2500) {
-      vehicle = `${INITIAL_VEHICLE_RULES[1].recommendedVehicleType} (Do L=${simLengthMm}mm, W=${simWeightKg}kg)`;
+      vehicle = `${vehicleRules[1]?.recommendedVehicleType || 'Xe tải trung'} (Do L=${simLengthMm}mm, W=${simWeightKg}kg)`;
     }
+
+    if (!wh) return;
 
     setSimResult({
       warehouse: `${wh.primaryWarehouse} (Ưu tiên khoảng cách gần ${simProvince} nhất)`,

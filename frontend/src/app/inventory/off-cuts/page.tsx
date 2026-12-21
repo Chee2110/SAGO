@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -18,45 +19,10 @@ interface OffCutItem {
   assignedOrder?: string;
 }
 
-const INITIAL_OFFCUTS: OffCutItem[] = [
-  {
-    id: 'OC-01',
-    remnantCode: 'REM-SS400-10-089',
-    parentSku: 'TP-SS400-T10',
-    material: 'Thép tấm SS400 (Dày 10mm)',
-    dimensionsMm: '1,420 × 850 × 10 mm',
-    weightKg: 94.75,
-    binLocation: 'Khu Phôi dư OC-02 • Ngăn A1',
-    originOrder: '#SO-202610-0011',
-    status: 'AVAILABLE',
-  },
-  {
-    id: 'OC-02',
-    remnantCode: 'REM-SS400-16-044',
-    parentSku: 'TP-SS400-T16',
-    material: 'Thép tấm SS400 (Dày 16mm)',
-    dimensionsMm: '980 × 650 × 16 mm',
-    weightKg: 80.02,
-    binLocation: 'Khu Phôi dư OC-02 • Ngăn B3',
-    originOrder: '#SO-202610-0008',
-    status: 'AVAILABLE',
-  },
-  {
-    id: 'OC-03',
-    remnantCode: 'REM-XF55-021',
-    parentSku: 'NH-XINGFA-55',
-    material: 'Nhôm Xingfa hệ 55 (Dày 2.0mm)',
-    dimensionsMm: 'Đoạn dài 2,150 mm',
-    weightKg: 2.39,
-    binLocation: 'Giá Phôi dư Nhôm • Ngăn N4',
-    originOrder: '#SO-202610-0015',
-    status: 'ASSIGNED_TO_SO',
-    assignedOrder: '#SO-202610-0019 (Cửa sổ bật)',
-  },
-];
+
 
 export default function OffCutsOptimizationPage() {
-  const [items, setItems] = useState<OffCutItem[]>(INITIAL_OFFCUTS);
+  const [items, setItems] = usePgDataset<OffCutItem>('INVENTORY_OFF_CUTS_OFFCUTS');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -25,33 +26,10 @@ interface TripSettlement {
   status: "PENDING_CASHIER" | "SETTLED";
 }
 
-const INITIAL_SETTLEMENTS: TripSettlement[] = [
-  {
-    id: "st-1",
-    tripNo: "TRIP-2026-0809",
-    driver: "Lê Minh Hoàng",
-    vehicle: "61C-551.78",
-    fuelCost: 420000,
-    botTollFee: 70000,
-    craneAllowance: 0,
-    codCollected: 18500000,
-    status: "PENDING_CASHIER",
-  },
-  {
-    id: "st-2",
-    tripNo: "TRIP-2026-0811",
-    driver: "Trần Quốc Tuấn",
-    vehicle: "51C-412.09",
-    fuelCost: 1380000,
-    botTollFee: 240000,
-    craneAllowance: 500000,
-    codCollected: 0,
-    status: "SETTLED",
-  },
-];
+
 
 export default function TripReconciliationPage() {
-  const [items, setItems] = useState<TripSettlement[]>(INITIAL_SETTLEMENTS);
+  const [items, setItems] = usePgDataset<TripSettlement>('TRIPS_RECONCILIATION_SETTLEMENTS');
 
   useEffect(() => {
     apiFetch<{ valueJson?: TripSettlement[] }>("/pricing-cpq/settings/TMS_TRIP_SETTLEMENTS")

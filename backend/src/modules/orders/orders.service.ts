@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -11,7 +12,7 @@ import {
   MergeOrdersDto,
   SplitOrderDto,
 } from './dto/order.dto';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, RoleCode } from '@prisma/client';
 
 @Injectable()
 export class OrdersService {
@@ -190,7 +191,174 @@ export class OrdersService {
     return newOrder;
   }
 
-  async updateStatus(id: string, dto: UpdateOrderStatusDto, userId: string) {
+  private async applyStockTransition(
+    order: {
+      id: string;
+      orderNumber: string;
+      customFields: unknown;
+      items: Array<{ itemId: string | null; productName: string; orderQty: unknown }>;
+    },
+    targetStatus: OrderStatus,
+    userId: string,
+  ): Promise<Record<string, unknown>> {
+    const cf =
+      order.customFields && typeof order.customFields === 'object' && !Array.isArray(order.customFields)
+        ? { ...(order.customFields as Record<string, unknown>) }
+        : {};
+    const existingReservations = Array.isArray(cf.stockReservation)
+      ? (cf.stockReservation as Array<{ inventoryItemId: string; qty: number; productName?: string }>)
+      : [];
+
+    // 1. Khóa giữ kho tự động khi chuyển sang STOCK_CHECKING
+    if (targetStatus === OrderStatus.STOCK_CHECKING && !cf.stockReservationState) {
+      const reserved: Array<{ inventoryItemId: string; qty: number; productName: string }> = [];
+      for (const it of order.items) {
+        if (!it.itemId) continue;
+        let remaining = Number(it.orderQty) || 0;
+        if (remaining <= 0) continue;
+
+        const stocks = await this.prisma.inventoryItem.findMany({
+          where: { itemId: it.itemId, availableQty: { gt: 0 } },
+          orderBy: { createdAt: 'asc' },
+        });
+        for (const stock of stocks) {
+          if (remaining <= 0) break;
+          const avail = Number(stock.availableQty);
+          const take = Math.min(avail, remaining);
+          if (take <= 0) continue;
+          await this.prisma.inventoryItem.update({
+            where: { id: stock.id },
+            data: {
+              reservedQty: { increment: take },
+              availableQty: { decrement: take },
+            },
+          });
+          reserved.push({ inventoryItemId: stock.id, qty: take, productName: it.productName });
+          remaining -= take;
+        }
+      }
+      cf.stockReservation = reserved;
+      cf.stockReservationState = 'RESERVED';
+      cf.stockReservedAt = new Date().toISOString();
+      if (reserved.length > 0) {
+        await this.prisma.auditLog.create({
+          data: {
+            userId,
+            action: 'AUTO_STOCK_RESERVE',
+            resource: 'Order',
+            resourceId: order.id,
+            details: { orderNumber: order.orderNumber, reservedCount: reserved.length, reserved },
+          },
+        });
+      }
+    }
+
+    // 2. Giải phóng tồn giữ kho nếu hủy đơn hoặc trả về nháp
+    if (
+      (targetStatus === OrderStatus.CANCELLED || targetStatus === OrderStatus.DRAFT) &&
+      cf.stockReservationState === 'RESERVED' &&
+      existingReservations.length > 0
+    ) {
+      for (const r of existingReservations) {
+        const stock = await this.prisma.inventoryItem.findUnique({ where: { id: r.inventoryItemId } });
+        if (!stock) continue;
+        const releaseQty = Math.min(Number(stock.reservedQty), Number(r.qty));
+        if (releaseQty <= 0) continue;
+        await this.prisma.inventoryItem.update({
+          where: { id: stock.id },
+          data: {
+            reservedQty: { decrement: releaseQty },
+            availableQty: { increment: releaseQty },
+          },
+        });
+      }
+      cf.stockReservationState = 'RELEASED';
+      cf.stockReleasedAt = new Date().toISOString();
+    }
+
+    // 3. Trừ tồn thực tế khi đơn chuyển sang DELIVERED
+    if (
+      targetStatus === OrderStatus.DELIVERED &&
+      cf.stockReservationState === 'RESERVED' &&
+      existingReservations.length > 0
+    ) {
+      for (const r of existingReservations) {
+        const stock = await this.prisma.inventoryItem.findUnique({ where: { id: r.inventoryItemId } });
+        if (!stock) continue;
+        const consumeQty = Math.min(Number(stock.reservedQty), Number(r.qty));
+        const physDec = Math.min(Number(stock.physicalQty), consumeQty);
+        if (consumeQty <= 0 && physDec <= 0) continue;
+        await this.prisma.inventoryItem.update({
+          where: { id: stock.id },
+          data: {
+            reservedQty: { decrement: consumeQty },
+            physicalQty: { decrement: physDec },
+          },
+        });
+      }
+      cf.stockReservationState = 'CONSUMED';
+      cf.stockConsumedAt = new Date().toISOString();
+    }
+
+    return cf;
+  }
+
+  private assertRoleCanTransition(
+    roleCode: RoleCode | undefined,
+    from: OrderStatus,
+    to: OrderStatus,
+  ) {
+    if (roleCode === RoleCode.ADM) return;
+
+    // Riêng bước Phê duyệt / Từ chối duyệt từ PENDING_REVIEW bắt buộc quyền Quản trị viên (ADM)
+    if (from === OrderStatus.PENDING_REVIEW) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị viên / Ban giám đốc (ADM) mới có quyền phê duyệt, từ chối duyệt hoặc hủy đơn đang chờ phê duyệt.',
+      );
+    }
+
+    const allowedByRole: Record<string, string[]> = {
+      [RoleCode.SAL]: [
+        `${OrderStatus.DRAFT}->${OrderStatus.PENDING_REVIEW}`,
+        `${OrderStatus.DRAFT}->${OrderStatus.CANCELLED}`,
+        `${OrderStatus.DELIVERED}->${OrderStatus.COMPLETED}`,
+      ],
+      [RoleCode.WHS]: [
+        `${OrderStatus.CONFIRMED}->${OrderStatus.STOCK_CHECKING}`,
+        `${OrderStatus.STOCK_CHECKING}->${OrderStatus.IN_PRODUCTION}`,
+        `${OrderStatus.STOCK_CHECKING}->${OrderStatus.STAGED_FOR_DELIVERY}`,
+        `${OrderStatus.PRODUCED}->${OrderStatus.STAGED_FOR_DELIVERY}`,
+      ],
+      [RoleCode.PRD]: [
+        `${OrderStatus.STOCK_CHECKING}->${OrderStatus.IN_PRODUCTION}`,
+        `${OrderStatus.IN_PRODUCTION}->${OrderStatus.PRODUCED}`,
+      ],
+      [RoleCode.DSP]: [
+        `${OrderStatus.STAGED_FOR_DELIVERY}->${OrderStatus.IN_TRANSIT}`,
+        `${OrderStatus.DELIVERY_FAILED}->${OrderStatus.STAGED_FOR_DELIVERY}`,
+        `${OrderStatus.DELIVERED}->${OrderStatus.COMPLETED}`,
+      ],
+      [RoleCode.DRV]: [
+        `${OrderStatus.IN_TRANSIT}->${OrderStatus.DELIVERED}`,
+        `${OrderStatus.IN_TRANSIT}->${OrderStatus.DELIVERY_FAILED}`,
+      ],
+    };
+
+    const key = `${from}->${to}`;
+    const roleAllowed = (roleCode && allowedByRole[roleCode]) || [];
+    if (!roleAllowed.includes(key)) {
+      throw new ForbiddenException(
+        `Vai trò "${roleCode || 'UNKNOWN'}" không có quyền chuyển trạng thái đơn hàng từ "${from}" sang "${to}".`,
+      );
+    }
+  }
+
+  async updateStatus(
+    id: string,
+    dto: UpdateOrderStatusDto,
+    userId: string,
+    roleCode?: RoleCode,
+  ) {
     const order = await this.findOne(id);
 
     // Business lifecycle transitions validation
@@ -216,9 +384,18 @@ export class OrdersService {
       );
     }
 
+    // Kiểm tra phân quyền vai trò trước khi đổi trạng thái
+    this.assertRoleCanTransition(roleCode, order.status, dto.status);
+
+    // Tự động khóa giữ / giải phóng / trừ tồn kho thực tế (inventory_items)
+    const updatedCustomFields = await this.applyStockTransition(order, dto.status, userId);
+
     const updated = await this.prisma.order.update({
       where: { id: order.id },
-      data: { status: dto.status },
+      data: {
+        status: dto.status,
+        customFields: updatedCustomFields as Prisma.InputJsonValue,
+      },
       include: { customer: true, items: true },
     });
 
@@ -229,7 +406,13 @@ export class OrdersService {
         action: 'UPDATE_ORDER_STATUS',
         resource: 'Order',
         resourceId: order.id,
-        details: { from: order.status, to: dto.status, reason: dto.reason },
+        details: {
+          orderNumber: order.orderNumber,
+          from: order.status,
+          to: dto.status,
+          reason: dto.reason,
+          roleCode,
+        },
       },
     });
 

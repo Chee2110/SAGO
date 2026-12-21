@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Chức Năng &amp; Site Map — Hệ Thống SAGO ERP × BOSOL AI</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --cobalt: #2563eb;
+      --sky: #0284c7;
+      --teal: #0d9488;
+      --emerald: #059669;
+      --indigo: #4f46e5;
+      --violet: #7c3aed;
+      --amber: #d97706;
+      --slate: #334155;
+      --radius: 16px;
+      --shadow: 0 8px 28px -8px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Sticky Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0d9488);
+      color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.28);
+    }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-links a {
+      text-decoration: none; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+      padding: 6px 12px; border-radius: 999px; transition: 0.15s;
+    }
+    .nav-links a:hover { background: #eff6ff; color: var(--cobalt); }
+    .topbar-actions { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 10px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--surface-soft); border-color: #cbd5e1; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      color: #fff; border: none; box-shadow: 0 4px 12px rgba(13,148,136,0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .container { max-width: 1380px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    /* Hero Banner */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 48%, #0f766e 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 36px 36px 32px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 45px -16px rgba(15, 23, 42, 0.42);
+      margin-bottom: 24px;
+    }
+    .hero::after {
+      content: '';
+      position: absolute; inset: -40% -10% auto auto;
+      width: 480px; height: 480px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(45,212,191,0.26), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+      padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      letter-spacing: 0.03em; margin-bottom: 14px;
+    }
+    .hero h1 { font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .hero p { max-width: 820px; font-size: 14.5px; color: rgba(241,245,249,0.92); margin-bottom: 24px; }
+    .hero-meta {
+      display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: rgba(226,232,240,0.9);
+      padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.16);
+    }
+    .hero-meta strong { color: #fff; }
+    .hero code { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px; margin-bottom: 26px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px 20px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .kpi::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--cobalt));
+    }
+    .kpi-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi-value { font-size: 26px; font-weight: 800; color: var(--ink); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--ink-2); }
+
+    /* Section */
+    section { margin-bottom: 28px; scroll-margin-top: 72px; }
+    .section-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .section-head h2 { font-size: 20px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+    .section-head p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; box-shadow: var(--shadow);
+    }
+
+    /* SVG Diagram Wrap */
+    .diagram-wrap { overflow-x: auto; padding: 6px 0; }
+    .diagram-wrap svg { display: block; width: 100%; min-width: 820px; height: auto; }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .pill-teal { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+    .pill-indigo { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .pill-emerald { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .pill-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .pill-violet { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+    .pill-slate { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+
+    /* Sitemap Filter Bar */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .search-input {
+      height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 13px; background: #fff; color: var(--ink); min-width: 240px; outline: none;
+    }
+    .search-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(13,148,136,0.12); }
+    .tab-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink-2); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    /* Sitemap Tree */
+    .sitemap-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+      gap: 14px;
+    }
+    .sm-group {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 2px 10px rgba(15,23,42,0.03);
+    }
+    .sm-head {
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--head-bg, #f8fafc); border-bottom: 1px solid var(--border);
+      cursor: pointer; user-select: none;
+    }
+    .sm-head-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13.5px; color: var(--ink); }
+    .sm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, var(--cobalt)); flex-shrink: 0; }
+    .sm-body { padding: 8px 10px 10px; }
+    .sm-group.collapsed .sm-body { display: none; }
+    .sm-list { list-style: none; border-left: 2px solid #e2e8f0; margin-left: 10px; padding-left: 12px; }
+    .sm-item {
+      position: relative; padding: 6px 8px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      transition: 0.12s;
+    }
+    .sm-item::before {
+      content: ''; position: absolute; left: -12px; top: 50%; width: 10px; height: 2px; background: #e2e8f0;
+    }
+    .sm-item:hover { background: #f8fafc; }
+    .sm-item-main { min-width: 0; }
+    .sm-item-title { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+    .sm-item-route {
+      font-family: 'Cascadia Code', Consolas, monospace; font-size: 11px; color: var(--teal);
+      text-decoration: none; display: inline-block;
+    }
+    .sm-item-route:hover { text-decoration: underline; }
+    .sm-sub { font-size: 11px; color: var(--muted); }
+    .sm-item.hidden { display: none; }
+
+    /* Feature Modules Grid */
+    .modules-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .mod-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px 20px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px;
+      border-top: 4px solid var(--accent, var(--cobalt));
+    }
+    .mod-card.hidden { display: none; }
+    .mod-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .mod-title { font-size: 15px; font-weight: 800; color: var(--ink); }
+    .mod-desc { font-size: 12.5px; color: var(--muted); }
+    .mod-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+    .mod-list li { padding-left: 16px; position: relative; }
+    .mod-list li::before {
+      content: '✓'; position: absolute; left: 0; top: 0; color: var(--accent, var(--teal)); font-weight: 800;
+    }
+    .mod-footer {
+      margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--border);
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .mod-link {
+      font-family: 'Cascadia Code', Consolas, monospace; font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 6px; background: #f1f5f9; color: #0f172a; text-decoration: none;
+    }
+    .mod-link:hover { background: #e0f2fe; color: #0369a1; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      background: #f8fafc; color: #334155; font-weight: 800; text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.04em; padding: 10px 12px;
+      border-bottom: 2px solid var(--border); text-align: center; white-space: nowrap;
+    }
+    td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    tr:hover td { background: #f8fafc; }
+    code {
+      font-family: 'Cascadia Code', Consolas, monospace; font-size: 11.5px;
+      background: #f1f5f9; padding: 2px 6px; border-radius: 5px; color: #0f172a;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px;
+      padding-top: 18px; border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 720px) {
+      .sitemap-grid, .modules-grid { grid-template-columns: 1fr; }
+      .hero { padding: 24px 20px; }
+    }
+    @media print {
+      .topbar, .filter-bar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .container { padding: 0; max-width: 100%; }
+      .hero, .card, .mod-card, .sm-group, .kpi { box-shadow: none !important; break-inside: avoid; }
+      .sm-group.collapsed .sm-body { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" style="background:#fff;border:1px solid #e2e8f0;padding:2px;box-shadow:0 2px 8px rgba(15,23,42,0.08);">
+        <img src="./sago-logo.png" alt="SAGO Logo" style="width:100%;height:100%;object-fit:contain;display:block;" />
+      </div>
+      <span>SAGO ERP × BOSOL AI — Báo Cáo Tổng Thể</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#tong-quan">Tổng quan</a>
+      <a href="#kien-truc">Kiến trúc</a>
+      <a href="#luong-nghiep-vu">Luồng nghiệp vụ</a>
+      <a href="#site-map">Site Map</a>
+      <a href="#chuc-nang">Chi tiết chức năng</a>
+      <a href="#api-db">API &amp; Dữ liệu</a>
+    </nav>
+    <div class="topbar-actions">
+      <a class="btn" href="http://localhost:3001/products" target="_blank">Mở /products</a>
+      <a class="btn" href="http://localhost:3001/drawings" target="_blank">Mở /drawings</a>
+      <button class="btn btn-primary" onclick="window.print()">In / Xuất PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero" id="tong-quan">
+      <div class="hero-eyebrow">BÁO CÁO HỆ THỐNG • PHIÊN BẢN 2.2 • CẬP NHẬT 21/12/2026</div>
+      <h1>Nền tảng Số hóa Chuỗi cung ứng SAGO<br/>tích hợp AI Đọc Bản vẽ BOSOL</h1>
+      <p>
+        Hệ thống quản trị điều hành doanh nghiệp end-to-end từ <strong>Đọc bản vẽ kỹ thuật bằng Vision AI</strong> →
+        <strong>Đối chiếu tồn kho thực tế (4.798 mã / 22.792 biến thể màu)</strong> → <strong>Báo giá &amp; Đơn hàng</strong> →
+        <strong>Sản xuất &amp; Chất lượng</strong> → <strong>Kho 2 đơn vị &amp; Nhập kho 2 chiều</strong> →
+        <strong>Vận tải &amp; POD</strong> → <strong>Tài chính &amp; Báo cáo</strong>.
+      </p>
+      <div class="hero-meta">
+        <span><strong>Frontend:</strong> Next.js 16 (Port <code>3001</code>)</span>
+        <span><strong>Backend API:</strong> NestJS + Prisma (Port <code>4000</code>)</span>
+        <span><strong>AI Engine:</strong> BOSOL FastAPI (Port <code>8001</code>) + Ollama (<code>11434</code>)</span>
+        <span><strong>CSDL:</strong> PostgreSQL 16 (<code>5434</code>) • Redis 7 (<code>6382</code>) • SQLite (<code>bosol_ai.db</code>)</span>
+        <span><strong>Commit mới nhất:</strong> <code>0501b20</code></span>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent:#2563eb;">
+        <div class="kpi-label">Tổng số trang (Routes)</div>
+        <div class="kpi-value">90 trang</div>
+        <div class="kpi-sub">Đầy đủ Web ERP, PDA di động, Shopfloor &amp; Portal</div>
+      </div>
+      <div class="kpi" style="--accent:#0d9488;">
+        <div class="kpi-label">Hàng hóa thực tế (DB)</div>
+        <div class="kpi-value">4.798 mã</div>
+        <div class="kpi-sub"><strong>22.792</strong> biến thể màu • <strong>4.117</strong> ảnh nhúng Excel</div>
+      </div>
+      <div class="kpi" style="--accent:#4f46e5;">
+        <div class="kpi-label">Cấu trúc 5 lớp hàng hóa</div>
+        <div class="kpi-value">6 • 21 • 94 • 10</div>
+        <div class="kpi-sub">Danh mục • Nhóm • Loại • Thương hiệu (tự tách)</div>
+      </div>
+      <div class="kpi" style="--accent:#059669;">
+        <div class="kpi-label">Kho tri thức BOSOL AI</div>
+        <div class="kpi-value">6.979 mã</div>
+        <div class="kpi-sub">256 tài liệu • 240 cặp mẫu • 2.679 chunks RAG</div>
+      </div>
+      <div class="kpi" style="--accent:#7c3aed;">
+        <div class="kpi-label">Nhóm API &amp; Bảo mật</div>
+        <div class="kpi-value">10 Controller</div>
+        <div class="kpi-sub">JWT Auth • 8 vai trò RBAC • Audit Log</div>
+      </div>
+    </div>
+
+    <!-- Architecture Diagram -->
+    <section id="kien-truc">
+      <div class="section-head">
+        <div>
+          <h2>1. Sơ đồ Kiến trúc Hệ thống</h2>
+          <p>Tích hợp độc lập giữa SAGO ERP (PostgreSQL) và BOSOL AI Drawing Engine (Ollama Vision + Vector Store), không ảnh hưởng thư mục gốc <code>BOSOL_AI</code>.</p>
+        </div>
+      </div>
+      <div class="card diagram-wrap">
+        <svg viewBox="0 0 1120 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sơ đồ kiến trúc SAGO ERP x BOSOL AI">
+          <defs>
+            <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eff6ff"/><stop offset="100%" stop-color="#dbeafe"/></linearGradient>
+            <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f0fdfa"/><stop offset="100%" stop-color="#ccfbf1"/></linearGradient>
+            <linearGradient id="gIndigo" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eef2ff"/><stop offset="100%" stop-color="#e0e7ff"/></linearGradient>
+            <linearGradient id="gSlate" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#64748b"/>
+            </marker>
+          </defs>
+
+          <!-- Column 1: Clients -->
+          <rect x="20" y="30" width="210" height="300" rx="16" fill="url(#gSlate)" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="125" y="58" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">NGƯỜI DÙNG / THIẾT BỊ</text>
+          <rect x="38" y="80" width="174" height="50" rx="10" fill="#fff" stroke="#cbd5e1"/>
+          <text x="125" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Web Laptop / Desktop</text>
+          <text x="125" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">Ban GĐ • KD • KT • Kế toán</text>
+          <rect x="38" y="148" width="174" height="50" rx="10" fill="#fff" stroke="#cbd5e1"/>
+          <text x="125" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">PDA / Điện thoại Thủ kho</text>
+          <text x="125" y="187" text-anchor="middle" font-size="10.5" fill="#64748b">Quét QR • Tài xế ký POD</text>
+          <rect x="38" y="216" width="174" height="50" rx="10" fill="#fff" stroke="#cbd5e1"/>
+          <text x="125" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Màn hình Thợ xưởng</text>
+          <text x="125" y="255" text-anchor="middle" font-size="10.5" fill="#64748b">Shopfloor Touch Terminal</text>
+          <rect x="38" y="282" width="174" height="34" rx="8" fill="#0f172a"/>
+          <text x="125" y="303" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Cổng Khách hàng &amp; NCC</text>
+
+          <!-- Column 2: Frontend -->
+          <rect x="290" y="65" width="215" height="230" rx="16" fill="url(#gBlue)" stroke="#60a5fa" stroke-width="1.8"/>
+          <text x="397" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">FRONTEND (NEXT.JS 16)</text>
+          <text x="397" y="114" text-anchor="middle" font-size="11" fill="#1d4ed8">http://localhost:3001</text>
+          <rect x="310" y="130" width="175" height="36" rx="8" fill="#fff" stroke="#93c5fd"/>
+          <text x="397" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">90 Routes • App Router</text>
+          <rect x="310" y="176" width="175" height="36" rx="8" fill="#fff" stroke="#93c5fd"/>
+          <text x="397" y="198" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">GlobalTableEnhancer (Tất cả bảng)</text>
+          <rect x="310" y="222" width="175" height="36" rx="8" fill="#fff" stroke="#93c5fd"/>
+          <text x="397" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Proxy /api/bosol/* &amp; /uploads</text>
+
+          <!-- Column 3: Services -->
+          <rect x="570" y="26" width="235" height="145" rx="16" fill="url(#gTeal)" stroke="#2dd4bf" stroke-width="1.8"/>
+          <text x="687" y="54" text-anchor="middle" font-size="13" font-weight="800" fill="#115e59">BACKEND API (NESTJS)</text>
+          <text x="687" y="72" text-anchor="middle" font-size="11" fill="#0f766e">http://localhost:4000</text>
+          <rect x="588" y="84" width="199" height="34" rx="8" fill="#fff" stroke="#5eead4"/>
+          <text x="687" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">/api/v1/catalog/* (Hàng hóa &amp; Match)</text>
+          <rect x="588" y="126" width="199" height="34" rx="8" fill="#fff" stroke="#5eead4"/>
+          <text x="687" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Auth • Orders • Inventory • Trips</text>
+
+          <rect x="570" y="189" width="235" height="145" rx="16" fill="url(#gIndigo)" stroke="#818cf8" stroke-width="1.8"/>
+          <text x="687" y="217" text-anchor="middle" font-size="13" font-weight="800" fill="#312e81">BOSOL AI ENGINE (FASTAPI)</text>
+          <text x="687" y="235" text-anchor="middle" font-size="11" fill="#4338ca">http://localhost:8001</text>
+          <rect x="588" y="247" width="199" height="34" rx="8" fill="#fff" stroke="#a5b4fc"/>
+          <text x="687" y="268" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">UI gốc BOSOL + /api/chat/stream</text>
+          <rect x="588" y="289" width="199" height="34" rx="8" fill="#fff" stroke="#a5b4fc"/>
+          <text x="687" y="310" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">CAD Preprocessor • OCR • BOM</text>
+
+          <!-- Column 4: Data & AI -->
+          <rect x="865" y="26" width="235" height="145" rx="16" fill="#fff" stroke="#94a3b8" stroke-width="1.6"/>
+          <text x="982" y="54" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">CƠ SỞ DỮ LIỆU SAGO</text>
+          <rect x="883" y="68" width="199" height="42" rx="8" fill="#f0fdfa" stroke="#2dd4bf"/>
+          <text x="982" y="87" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f766e">PostgreSQL 16 (:5434)</text>
+          <text x="982" y="102" text-anchor="middle" font-size="10" fill="#334155">4.798 mã • 22.792 màu • 32 bảng</text>
+          <rect x="883" y="118" width="199" height="38" rx="8" fill="#fff7ed" stroke="#fdba74"/>
+          <text x="982" y="141" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">Redis 7 Cache (:6382)</text>
+
+          <rect x="865" y="189" width="235" height="145" rx="16" fill="#fff" stroke="#94a3b8" stroke-width="1.6"/>
+          <text x="982" y="217" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">AI MODELS &amp; TRI THỨC</text>
+          <rect x="883" y="231" width="199" height="42" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+          <text x="982" y="250" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">Ollama Local (:11434)</text>
+          <text x="982" y="265" text-anchor="middle" font-size="10" fill="#334155">qwen2.5vl:7b • qwen2.5:7b • 27b</text>
+          <rect x="883" y="281" width="199" height="38" rx="8" fill="#eef2ff" stroke="#a5b4fc"/>
+          <text x="982" y="298" text-anchor="middle" font-size="11" font-weight="700" fill="#3730a3">SQLite + Vector + Visual Index</text>
+          <text x="982" y="312" text-anchor="middle" font-size="9.5" fill="#475569">6.979 Catalogue • 8.159 ảnh • 1,28 GB train</text>
+
+          <!-- Arrows -->
+          <line x1="230" y1="180" x2="288" y2="180" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="505" y1="145" x2="568" y2="105" stroke="#0d9488" stroke-width="2.2" marker-end="url(#arr)"/>
+          <line x1="505" y1="215" x2="568" y2="255" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arr)"/>
+          <line x1="805" y1="98" x2="863" y2="98" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="805" y1="260" x2="863" y2="260" stroke="#4f46e5" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="687" y1="189" x2="687" y2="173" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- End-to-End Business Flow -->
+    <section id="luong-nghiep-vu">
+      <div class="section-head">
+        <div>
+          <h2>2. Luồng Nghiệp vụ Khép kín (Từ Bản vẽ đến Tài chính)</h2>
+          <p>Quy trình xuyên suốt 7 chặng giúp giảm thao tác thủ công, chặn bán lỗ, chặn xếp nhầm xe và kiểm soát tồn kho theo từng màu sắc.</p>
+        </div>
+      </div>
+      <div class="card diagram-wrap">
+        <svg viewBox="0 0 1120 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Luồng nghiệp vụ SAGO">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 0 L10 5 L0 10 z" fill="#0d9488"/>
+            </marker>
+          </defs>
+          <!-- 7 Steps -->
+          <g font-family="Segoe UI, sans-serif">
+            <rect x="10" y="24" width="138" height="100" rx="14" fill="#eef2ff" stroke="#818cf8" stroke-width="1.6"/>
+            <text x="79" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#4338ca">BƯỚC 1</text>
+            <text x="79" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Nhận Bản vẽ</text>
+            <text x="79" y="88" text-anchor="middle" font-size="10.5" fill="#475569">PDF CAD / Ảnh</text>
+            <text x="79" y="104" text-anchor="middle" font-size="10" fill="#4338ca">BOSOL Vision AI</text>
+
+            <rect x="170" y="24" width="138" height="100" rx="14" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.6"/>
+            <text x="239" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#0f766e">BƯỚC 2</text>
+            <text x="239" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Đối chiếu Kho</text>
+            <text x="239" y="88" text-anchor="middle" font-size="10.5" fill="#475569">4.798 mã / 22.792 màu</text>
+            <text x="239" y="104" text-anchor="middle" font-size="10" fill="#0f766e">Gợi ý mã thay thế</text>
+
+            <rect x="330" y="24" width="138" height="100" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.6"/>
+            <text x="399" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">BƯỚC 3</text>
+            <text x="399" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Báo giá &amp; Đơn</text>
+            <text x="399" y="88" text-anchor="middle" font-size="10.5" fill="#475569">Tháp duyệt 3 cấp</text>
+            <text x="399" y="104" text-anchor="middle" font-size="10" fill="#1d4ed8">Chặn bán dưới giá vốn</text>
+
+            <rect x="490" y="24" width="138" height="100" rx="14" fill="#ecfdf5" stroke="#34d399" stroke-width="1.6"/>
+            <text x="559" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#047857">BƯỚC 4</text>
+            <text x="559" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Sản xuất &amp; QC</text>
+            <text x="559" y="88" text-anchor="middle" font-size="10.5" fill="#475569">Điều độ • Thợ xưởng</text>
+            <text x="559" y="104" text-anchor="middle" font-size="10" fill="#047857">CO/CQ &amp; Bảo trì</text>
+
+            <rect x="650" y="24" width="138" height="100" rx="14" fill="#ecfeff" stroke="#22d3ee" stroke-width="1.6"/>
+            <text x="719" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#0e7490">BƯỚC 5</text>
+            <text x="719" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Kho 2 Đơn vị</text>
+            <text x="719" y="88" text-anchor="middle" font-size="10.5" fill="#475569">Nhập kho 2 chiều</text>
+            <text x="719" y="104" text-anchor="middle" font-size="10" fill="#0e7490">Thép dư • PDA QR</text>
+
+            <rect x="810" y="24" width="138" height="100" rx="14" fill="#fffbeb" stroke="#fbbf24" stroke-width="1.6"/>
+            <text x="879" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#b45309">BƯỚC 6</text>
+            <text x="879" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Giao vận &amp; POD</text>
+            <text x="879" y="88" text-anchor="middle" font-size="10.5" fill="#475569">Chặn xếp nhầm xe</text>
+            <text x="879" y="104" text-anchor="middle" font-size="10" fill="#b45309">Định vị &amp; Ký điện tử</text>
+
+            <rect x="970" y="24" width="140" height="100" rx="14" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1.6"/>
+            <text x="1040" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#6d28d9">BƯỚC 7</text>
+            <text x="1040" y="70" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Tài chính &amp; BI</text>
+            <text x="1040" y="88" text-anchor="middle" font-size="10.5" fill="#475569">Công nợ • Đối soát 3 bên</text>
+            <text x="1040" y="104" text-anchor="middle" font-size="10" fill="#6d28d9">Báo cáo &amp; ESG</text>
+
+            <line x1="148" y1="74" x2="168" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="308" y1="74" x2="328" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="468" y1="74" x2="488" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="628" y1="74" x2="648" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="788" y1="74" x2="808" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="948" y1="74" x2="968" y2="74" stroke="#0d9488" stroke-width="2" marker-end="url(#arr2)"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Interactive Site Map -->
+    <section id="site-map">
+      <div class="section-head">
+        <div>
+          <h2>3. Site Map Toàn Hệ Thống (90 Đường dẫn thực tế)</h2>
+          <p>Nhấn vào tiêu đề từng nhóm để mở/thu gọn, hoặc nhập từ khóa để tìm nhanh màn hình cần báo cáo. Đường dẫn bấm mở trực tiếp <code>http://localhost:3001</code>.</p>
+        </div>
+        <div class="filter-bar no-print">
+          <input id="smSearch" class="search-input" type="text" placeholder="Tìm route hoặc tên màn hình (vd: /products, drawing)..." />
+          <button class="btn" id="expandAllBtn" type="button">Mở tất cả</button>
+          <button class="btn" id="collapseAllBtn" type="button">Thu gọn</button>
+        </div>
+      </div>
+
+      <div class="sitemap-grid" id="sitemapGrid"></div>
+    </section>
+
+    <!-- Detailed Features -->
+    <section id="chuc-nang">
+      <div class="section-head">
+        <div>
+          <h2>4. Chi tiết Chức năng Theo Phân hệ</h2>
+          <p>Mô tả đầy đủ các tính năng nổi bật phục vụ thuyết trình và nghiệm thu dự án.</p>
+        </div>
+        <div class="filter-bar no-print" id="modTabs">
+          <button class="tab-btn active" data-cat="ALL">Tất cả (10)</button>
+          <button class="tab-btn" data-cat="CORE">Danh mục &amp; Bảng</button>
+          <button class="tab-btn" data-cat="AI">BOSOL AI &amp; Bản vẽ</button>
+          <button class="tab-btn" data-cat="OPS">Đơn hàng • Kho • SX • Xe</button>
+          <button class="tab-btn" data-cat="MGMT">Tài chính • Quản trị</button>
+        </div>
+      </div>
+
+      <div class="modules-grid" id="modulesGrid"></div>
+    </section>
+
+    <!-- API & Database Summary -->
+    <section id="api-db">
+      <div class="section-head">
+        <div>
+          <h2>5. Tổng quan Backend API &amp; Cơ sở Dữ liệu</h2>
+          <p>Toàn bộ endpoints thực tế đang chạy trên NestJS (<code>:4000</code>) và BOSOL FastAPI (<code>:8001</code>).</p>
+        </div>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Dịch vụ</th>
+              <th>Prefix / Endpoint</th>
+              <th>Controller / Module</th>
+              <th>Chức năng chính</th>
+              <th>Trạng thái dữ liệu</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/catalog/*</code></td>
+              <td><code>catalog.controller.ts</code></td>
+              <td>Summary, CRUD 4 lớp phân loại, phân trang/lọc/sort 4.798 mã, nhập kho 2 chiều (delta), <strong><code>POST /match-drawing-items</code></strong></td>
+              <td><span class="pill pill-emerald">PostgreSQL thật</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/auth/*</code></td>
+              <td><code>auth.controller.ts</code></td>
+              <td>Đăng nhập JWT, thông tin tài khoản, 2FA</td>
+              <td><span class="pill pill-emerald">8 vai trò • 8 users</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/orders/*</code></td>
+              <td><code>orders.controller.ts</code></td>
+              <td>Quản lý đơn hàng, vòng đời 12 trạng thái, tách/gộp</td>
+              <td><span class="pill pill-emerald">Đã xóa dữ liệu giả</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/customers/*</code></td>
+              <td><code>customers.controller.ts</code></td>
+              <td>Hồ sơ khách hàng doanh nghiệp &amp; công nợ</td>
+              <td><span class="pill pill-emerald">Sạch (0 bản ghi giả)</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/pricing-cpq/*</code></td>
+              <td><code>pricing-cpq.controller.ts</code></td>
+              <td>Mẫu bảng tính 4 ngành, công thức động, tháp duyệt giá</td>
+              <td><span class="pill pill-blue">API Active</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/inventory/*</code></td>
+              <td><code>inventory.controller.ts</code></td>
+              <td>Tồn kho song song 2 đơn vị (Cây/Tấm – Kg), phôi cắt dư</td>
+              <td><span class="pill pill-blue">API Active</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/transportation/*</code></td>
+              <td><code>transportation.controller.ts</code></td>
+              <td>Gom chuyến xe, kiểm tra chiều dài thùng xe, POD</td>
+              <td><span class="pill pill-blue">API Active</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">NestJS :4000</span></td>
+              <td><code>/api/v1/*</code></td>
+              <td><code>operations.controller.ts</code></td>
+              <td>Sản xuất, chất lượng, bảo trì, mua hàng, báo cáo, audit log</td>
+              <td><span class="pill pill-blue">API Active</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">BOSOL :8001</span></td>
+              <td><code>/api/drawing/*</code></td>
+              <td><code>server.py</code></td>
+              <td>Health, tìm Catalogue 6.979, bóc tách bản vẽ PDF/Ảnh bằng <code>qwen2.5vl:7b</code> + BOM Python</td>
+              <td><span class="pill pill-emerald">Ollama Online</span></td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">BOSOL :8001</span></td>
+              <td><code>/api/chat/stream</code>, <code>/api/docs/*</code></td>
+              <td><code>chat_routes.py</code>, <code>doc_routes.py</code></td>
+              <td>Giao diện gốc BOSOL, phiên chat đa luồng, thư viện 256 tài liệu, đồng bộ Knowledge Base</td>
+              <td><span class="pill pill-emerald">SQLite + Vector DB</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Báo cáo được tạo tự động từ mã nguồn thực tế dự án <strong>SAGO ERP × BOSOL AI</strong> •
+      Mở trực tiếp bằng Chrome/Edge và nhấn <strong>In / Xuất PDF</strong> để lưu thành bản báo cáo PDF.
+    </footer>
+  </main>
+
+  <script>
+    const BASE_URL = 'http://localhost:3001';
+
+    const SITEMAP_DATA = [
+      {
+        title: '1. Điều hành Trung tâm', accent: '#2563eb', bg: '#eff6ff', badge: '5 trang',
+        items: [
+          { name: 'Sa bàn 3D 9 Phòng ban', route: '/', note: 'Bản đồ 3D, sáng đèn luồng đơn hàng', tag: '3D', cls: 'pill-blue' },
+          { name: 'Bảng chỉ số Tổng quan', route: '/dashboard', note: 'KPI doanh thu, đội xe, cảnh báo', tag: 'Chính', cls: 'pill-blue' },
+          { name: 'Sơ đồ & Chi tiết 9 Phòng ban', route: '/departments', note: 'Nhân sự & tiến độ phòng ban' },
+          { name: 'Trợ lý Thông minh Điều hành', route: '/copilot', note: 'Hỏi đáp nhanh dữ liệu ERP', tag: 'AI', cls: 'pill-indigo' },
+          { name: 'Truyền thông Nội bộ', route: '/chat', note: 'Trao đổi gắn kèm mã đơn hàng' },
+        ],
+      },
+      {
+        title: '2. Danh mục Hàng hóa (PostgreSQL)', accent: '#0d9488', bg: '#f0fdfa', badge: '3 trang • 5 tab',
+        items: [
+          { name: 'Quản lý Hàng hóa (5 tab)', route: '/products', note: 'Danh mục 6 • Loại 94 • TH 10 • Nhóm 21 • HH 4.798', tag: 'P0 • DB thật', cls: 'pill-teal' },
+          { name: '— Tab Danh mục / Loại / TH / Nhóm', route: '/products?tab=DANH_MUC', note: 'CRUD trực tiếp PostgreSQL' },
+          { name: 'Thêm / Sửa Hàng hóa (49 mục)', route: '/products/new', note: 'Bento 2 cột, biến thể màu, 6 giá khoán', tag: 'P0 • DB thật', cls: 'pill-teal' },
+          { name: 'Nhập kho Hàng hóa (2 chiều)', route: '/products/inbound', note: 'Cộng tồn màu, sửa chênh lệch, xóa hoàn kho', tag: 'P0 • DB thật', cls: 'pill-teal' },
+          { name: 'Cấu hình SKU & Master Data', route: '/settings/items', note: 'Quản trị quy đổi 2 ĐVT & alias AI' },
+        ],
+      },
+      {
+        title: '3. BOSOL AI & Bản vẽ Kỹ thuật', accent: '#4f46e5', bg: '#eef2ff', badge: '5 trang',
+        items: [
+          { name: 'Giao diện BOSOL AI (Bản gốc)', route: '/drawings', note: 'Home • Explore • Library 256 • History • 3D Orb', tag: 'P0 • AI', cls: 'pill-indigo' },
+          { name: 'Tải Bản vẽ & Đối chiếu Kho SAGO', route: '/drawings/upload', note: 'Qwen2.5-VL + Match 4.798 mã + Gợi ý thay thế', tag: 'P0 • AI', cls: 'pill-indigo' },
+          { name: 'Duyệt kết quả bóc tách', route: '/drawings/review', note: 'Xem & chỉnh sửa thông số BOM' },
+          { name: 'Chi tiết đối chiếu bản vẽ', route: '/drawings/[id]/review', note: 'Đối chiếu từng dòng với tồn kho thật' },
+          { name: 'Quản lý Thay đổi Thiết kế (ECO)', route: '/drawings/engineering-change', note: 'Theo dõi phiên bản bản vẽ' },
+        ],
+      },
+      {
+        title: '4. Đơn hàng & Báo giá (OMS / CPQ)', accent: '#0284c7', bg: '#f0f9ff', badge: '4 trang',
+        items: [
+          { name: 'Danh sách Đơn hàng (12 trạng thái)', route: '/orders', note: 'Dữ liệu sạch, lọc đa tiêu chí, CSV', tag: 'P0', cls: 'pill-blue' },
+          { name: 'Chi tiết Đơn hàng', route: '/orders/[id]', note: 'Vòng đời xử lý & chứng từ' },
+          { name: 'Lập Đơn & Quét PO', route: '/orders/create', note: 'Tách phí chỉnh máy, chặn bán lỗ', tag: 'P0', cls: 'pill-blue' },
+          { name: 'Tách & Gộp Đơn hàng', route: '/orders/split-merge', note: 'Tách đợt giao / gộp cùng tuyến' },
+        ],
+      },
+      {
+        title: '5. Khách hàng, Portal & Nhà cung cấp', accent: '#4f46e5', bg: '#eef2ff', badge: '10 trang',
+        items: [
+          { name: 'Hồ sơ Khách hàng', route: '/crm/customers', note: 'Công nợ & lịch sử giao dịch' },
+          { name: 'Chi tiết Khách hàng', route: '/crm/customers/[id]', note: 'Tổng quan đơn & báo giá KH' },
+          { name: 'Danh sách Báo giá', route: '/crm/quotes', note: 'Theo dõi trạng thái báo giá' },
+          { name: 'Tạo Báo giá mới', route: '/crm/quotes/create', note: 'Ẩn giá vốn khi gửi khách' },
+          { name: 'Đổi trả hàng lỗi (RMA)', route: '/portal/rma', note: 'Quy trình bảo hành / trả hàng' },
+          { name: 'Cổng Khách hàng & Đối tác', route: '/portal', note: '/portal/customer • /portal/vendor' },
+          { name: 'Đấu thầu chào giá (SRM RFQ)', route: '/srm/rfq', note: 'So sánh báo giá NCC (/srm, /srm/suppliers)' },
+        ],
+      },
+      {
+        title: '6. Sản xuất, Bảo trì & Chất lượng', accent: '#059669', bg: '#ecfdf5', badge: '12 trang',
+        items: [
+          { name: 'Điều hành Xưởng Sản xuất', route: '/manufacturing', note: 'Tổng quan lệnh SX đang chạy', tag: 'P1', cls: 'pill-emerald' },
+          { name: 'Điều độ Máy & Tiến độ', route: '/manufacturing/dispatcher', note: 'Phân bổ máy cắt/chấn/hàn' },
+          { name: 'Danh sách & Chi tiết Lệnh SX', route: '/manufacturing/orders', note: '/manufacturing/orders/[id]' },
+          { name: 'Quy trình Công đoạn (Routing)', route: '/manufacturing/routing', note: 'Định mức thời gian & bước SX' },
+          { name: 'Hoạch định Năng lực', route: '/planning', note: 'Cân đối tải máy & vật tư' },
+          { name: 'Màn hình Cảm ứng Thợ xưởng', route: '/shopfloor/terminal', note: 'Nút lớn thao tác dưới xưởng' },
+          { name: 'Kiểm định Chất lượng & CO/CQ', route: '/quality', note: '/co-cq • /defects • /reports • /verify/[lot_id]', tag: 'QC', cls: 'pill-emerald' },
+          { name: 'Bảo trì Máy móc & Khuôn dập', route: '/maintenance', note: 'Lịch bảo trì định kỳ' },
+        ],
+      },
+      {
+        title: '7. Kho 2 Đơn vị, PDA & Mua hàng', accent: '#0891b2', bg: '#ecfeff', badge: '18 trang',
+        items: [
+          { name: 'Tồn kho Song song 2 Đơn vị', route: '/inventory', note: 'Cây/Tấm ↔ Kg thực tế', tag: 'P1', cls: 'pill-teal' },
+          { name: 'Sổ kho chi tiết', route: '/inventory/stock', note: 'Biến động nhập xuất tồn' },
+          { name: 'Tối ưu Xếp kệ', route: '/inventory/slotting', note: 'Sơ đồ ô kệ & khu vực' },
+          { name: 'Kho Thép Cắt Dư', route: '/inventory/off-cuts', note: 'Lưu vết & tái sử dụng phôi dư' },
+          { name: 'Nhập / Xuất / Kiểm kê / Chuyển kho', route: '/inventory/inbound', note: '/outbound • /stocktaking • /transfers' },
+          { name: 'Chi phí Kho & Dự báo AI', route: '/inventory/costs', note: '/inventory/forecast-ai' },
+          { name: 'PDA Quét Mã QR di động', route: '/pda/scan', note: '/pda/inbound • /pda/pick', tag: 'Mobile', cls: 'pill-blue' },
+          { name: 'Mua hàng & Đối chiếu 3 bên', route: '/procurement', note: '/requests • /orders • /contracts • /ocr-matching' },
+        ],
+      },
+      {
+        title: '8. Vận tải & Đội xe (TMS / Fleet)', accent: '#d97706', bg: '#fffbeb', badge: '8 trang',
+        items: [
+          { name: 'Danh sách Chuyến xe', route: '/trips', note: 'Tổng quan giao vận', tag: 'P1', cls: 'pill-amber' },
+          { name: 'Lập chuyến & Chặn xếp nhầm xe', route: '/trips/create', note: 'Cảnh báo hàng 6m vs thùng 4,2m', tag: 'P0', cls: 'pill-amber' },
+          { name: 'Bản đồ Định vị Đội xe', route: '/trips/map-tracking', note: 'Theo dõi lộ trình thời gian thực' },
+          { name: 'Ký nhận Điện tử (POD)', route: '/trips/pod', note: 'Chụp ảnh & chữ ký công trình' },
+          { name: 'Đối soát Cước vận tải', route: '/trips/reconciliation', note: 'Chốt cước nhà xe & nội bộ' },
+          { name: 'Quản lý Đội xe', route: '/fleet/vehicles', note: '/fleet/drivers • /fleet/tariffs' },
+        ],
+      },
+      {
+        title: '9. Tài chính, Báo cáo & ESG', accent: '#7c3aed', bg: '#f5f3ff', badge: '6 trang',
+        items: [
+          { name: 'Tài chính, Công nợ & Đối soát', route: '/finance', note: 'Dòng tiền thu chi, phải thu' },
+          { name: 'Tài trợ Vốn Chuỗi cung ứng', route: '/finance/scf', note: 'Quản lý ứng vốn' },
+          { name: 'Báo cáo Thống kê', route: '/reports', note: '/reports/logistics • /reports/operations' },
+          { name: 'Kiểm toán Phát thải (ESG)', route: '/analytics/esg', note: 'Chỉ số môi trường xanh' },
+        ],
+      },
+      {
+        title: '10. Quản trị, Cài đặt & Xác thực', accent: '#334155', bg: '#f1f5f9', badge: '16 trang',
+        items: [
+          { name: 'Trung tâm 12 Hạng mục Cài đặt', route: '/settings', note: 'Cấu hình chung toàn hệ thống' },
+          { name: 'Mẫu Bảng tính CPQ (4 Ngành)', route: '/settings/cpq-templates', note: 'Thép • CNC • Nhôm kính • Hóa chất' },
+          { name: 'Trình thiết kế Công thức', route: '/settings/formula-engine', note: 'Kiểm thử công thức động' },
+          { name: 'Chính sách Giá & Tháp duyệt 3 cấp', route: '/settings/pricing-policies', note: '≤3% • 3–7% • >7%' },
+          { name: 'Mẫu in & Trường tùy chỉnh', route: '/settings/custom-fields', note: '/allocation-rules • /integrations • /notifications' },
+          { name: 'Phân quyền 8 vai trò & Audit Log', route: '/settings/users', note: '/settings/audit-logs • /settings/master-data' },
+          { name: 'Đăng nhập / 2FA / Quên mật khẩu', route: '/auth/login', note: '/auth/2fa • /auth/forgot-password • /profile • /notifications' },
+        ],
+      },
+    ];
+
+    const MODULES_DATA = [
+      {
+        cat: 'CORE', accent: '#0d9488', badge: 'P0 • PostgreSQL thật', badgeCls: 'pill-teal',
+        title: 'Quản lý Danh mục Hàng hóa (5 Lớp)',
+        desc: 'Gộp 22.792 dòng Excel trùng mã thành 4.798 sản phẩm gốc kèm biến thể màu sắc & ảnh nhúng.',
+        bullets: [
+          'Tách 5 lớp chuẩn: 6 Danh mục • 21 Nhóm • 94 Loại • 10 Thương hiệu (tự tách) • 4.798 Hàng hóa.',
+          'Lưu riêng từng biến thể màu: giá bán, giá nhập, 6 giá khoán, ĐVT, khối lượng, VAT, tồn kho & ảnh.',
+          'Phân trang server-side mặc định 12 dòng/trang vừa khít màn hình laptop (1366×768 & 1440×900), 0 cuộn ngang.',
+          'Chuyển trang mượt bằng React state + fetch (không reload trình duyệt, không chớp thu gọn bảng).',
+          'Xuất Excel/CSV UTF-8 & in bảng giá A4 theo từng trang.'
+        ],
+        links: ['/products', '/products?tab=DANH_MUC', '/products?tab=THUONG_HIEU'],
+      },
+      {
+        cat: 'CORE', accent: '#059669', badge: 'P0 • 49 Mục', badgeCls: 'pill-emerald',
+        title: 'Form Thêm / Sửa Hàng hóa (Bento 2 Cột)',
+        desc: 'Trang riêng tối ưu không gian, gom đủ 7 nhóm kỹ thuật (49 trường) và bảng biến thể màu.',
+        bullets: [
+          'Lọc nhanh từng nhóm: Cơ bản, Ảnh/TL, Kỹ thuật, Giá/Khoán, Kho, NCC, Sản xuất & Màu sắc.',
+          'Tự động tính trọng lượng (Kg) khi đổi Dài × Rộng × Dày × Tỷ trọng (Thép 7,85 / Nhôm 2,70 / Inox 7,93).',
+          'Nhập đầy đủ 6 mức giá khoán (SX, Nhà máy, HOD, CFO, CEO, Kinh doanh).',
+          'Chặn trùng mã SKU trên PostgreSQL và hỗ trợ chỉnh sửa toàn bộ biến thể màu sắc.'
+        ],
+        links: ['/products/new', '/products/new?edit=A010107-01'],
+      },
+      {
+        cat: 'CORE', accent: '#0284c7', badge: 'P0 • 2 Chiều', badgeCls: 'pill-blue',
+        title: 'Nhập kho Hàng hóa Đồng bộ 2 Chiều',
+        desc: 'Liên thông trực tiếp với bảng Hàng hóa & từng biến thể màu trên PostgreSQL.',
+        bullets: [
+          'Tìm kiếm trực tiếp trong toàn bộ 4.798 mã SKU và chọn đúng biến thể màu để cộng tồn.',
+          'Hỗ trợ thêm hàng hóa MỚI ngay trên phiếu nhập (tự tạo sản phẩm bên /products).',
+          'Sửa phiếu nhập tự tính & cộng/trừ chênh lệch tồn kho từng biến thể.',
+          'Xóa phiếu nhập tự động hoàn trả tồn kho hàng có sẵn và xóa luôn hàng hóa tạo mới bởi phiếu đó.'
+        ],
+        links: ['/products/inbound'],
+      },
+      {
+        cat: 'CORE', accent: '#334155', badge: 'Toàn hệ thống', badgeCls: 'pill-slate',
+        title: 'GlobalTableEnhancer — Chuẩn hóa Mọi Bảng',
+        desc: 'Một component gắn tại layout.tsx tự nâng cấp đồng nhất toàn bộ bảng dữ liệu trong SAGO.',
+        bullets: [
+          'Kéo rộng/hẹp cột mượt bằng chuột trên viền tiêu đề, lưu tự động vào localStorage theo từng trang.',
+          'Nhấn đúp viền cột để đặt lại độ rộng cột đó hoặc bấm "Cột" để reset cả bảng.',
+          'Lọc & sắp xếp kiểu Excel ngay tại dòng tiêu đề (A→Z, Z→A, số tăng/giảm, tick chọn nhiều giá trị).',
+          'Dòng lọc trực tiếp PostgreSQL trên /products (mã, tên, danh mục, loại, TH, nhóm, SL, giá, trạng thái).',
+          'Căn giữa toàn bộ tiêu đề cột (thead th), 0 lỗi Hydration.'
+        ],
+        links: ['/products', '/products?tab=THUONG_HIEU', '/orders'],
+      },
+      {
+        cat: 'AI', accent: '#4f46e5', badge: 'P0 • Bản gốc Full', badgeCls: 'pill-indigo',
+        title: 'BOSOL AI — Đọc & Bóc tách Bản vẽ Kỹ thuật',
+        desc: 'Nhân bản đầy đủ giao diện, API, 1,28 GB dữ liệu training & 8.159 ảnh Catalogue gốc vào SAGO.',
+        bullets: [
+          'Giao diện y chang BOSOL_AI toàn màn hình tại /drawings (Home, Explore, Library 256, History, 3D Orb).',
+          'Chọn model Ollama (qwen2.5:7b, qwen3.8:27b, qwen2.5vl:7b) và 4 mức tư duy ("Hãy suy nghĩ").',
+          'Đọc được cả bản vẽ PDF/Ảnh MỚI hoàn toàn qua qwen2.5vl:7b (tiền xử lý xoay ngang + cắt vùng làm việc).',
+          'Visual Profile Matcher nhận diện ảnh mặt cắt nhôm trên 6.979 mẫu Catalogue.',
+          'Tự tính dự trù vật tư BOM, nhân công uốn vòm & VAT bằng Python.'
+        ],
+        links: ['/drawings'],
+      },
+      {
+        cat: 'AI', accent: '#0d9488', badge: 'P0 • Smart Match', badgeCls: 'pill-teal',
+        title: 'Đối chiếu Bản vẽ với Kho SAGO & Gợi ý Thay thế',
+        desc: 'Kết nối thẳng kết quả bóc tách AI với 4.798 mã & 22.792 màu thật trong PostgreSQL.',
+        bullets: [
+          'API POST /api/v1/catalog/match-drawing-items: khớp Exact SKU → Partial SKU → Tên/Thương hiệu.',
+          'Báo rõ 4 trạng thái: Đủ hàng (ENOUGH) • Thiếu SL (PARTIAL) • Hết hàng • Chưa có đúng mã.',
+          'Tính chính xác số lượng thiếu cần nhập bổ sung & tổng dự toán theo giá kho SAGO.',
+          'Tự động gợi ý tối đa 4 mã thay thế đang sẵn kho cùng Loại/Nhóm/Thương hiệu.'
+        ],
+        links: ['/drawings/upload', '/drawings/review'],
+      },
+      {
+        cat: 'OPS', accent: '#2563eb', badge: 'OMS / CPQ', badgeCls: 'pill-blue',
+        title: 'Quản lý Đơn hàng, Báo giá & Chặn Bán lỗ',
+        desc: 'Quản trị toàn bộ vòng đời đơn hàng với 12 trạng thái tiếng Việt chuẩn hóa.',
+        bullets: [
+          'Đã gỡ bỏ toàn bộ đơn hàng giả offline, kết nối API PostgreSQL sạch.',
+          'Tách chi phí chỉnh máy cho đơn lẻ; cảnh báo đỏ & chặn bán dưới giá vốn.',
+          'Ẩn 100% giá vốn & lợi nhuận khi xuất/in báo giá gửi khách hàng.',
+          'Cấu hình bảng tính 4 ngành, công thức động và tháp duyệt giảm giá 3 cấp (≤3%, 3–7%, >7%).'
+        ],
+        links: ['/orders', '/orders/create', '/orders/split-merge'],
+      },
+      {
+        cat: 'OPS', accent: '#059669', badge: 'MES / QC', badgeCls: 'pill-emerald',
+        title: 'Sản xuất, Điều độ Máy & Kiểm định Chất lượng',
+        desc: 'Kết nối kế hoạch xưởng, màn hình cảm ứng thợ xưởng, bảo trì khuôn máy và CO/CQ.',
+        bullets: [
+          'Điều hành lệnh sản xuất, sơ đồ tiến độ máy cắt Laser/chấn/hàn và định mức công đoạn.',
+          'Màn hình Shopfloor Terminal chữ to, nút lớn cho công nhân báo tiến độ.',
+          'Kiểm định chất lượng, quản lý lỗi, truy xuất chứng chỉ CO/CQ theo lô và bảo trì định kỳ.'
+        ],
+        links: ['/manufacturing', '/manufacturing/dispatcher', '/shopfloor/terminal', '/quality'],
+      },
+      {
+        cat: 'OPS', accent: '#d97706', badge: 'WMS / TMS', badgeCls: 'pill-amber',
+        title: 'Kho 2 Đơn vị, Thép dư, PDA & Đội xe Vận tải',
+        desc: 'Quản lý đồng thời số lượng đếm & khối lượng cân (Kg), tối ưu giao vận an toàn.',
+        bullets: [
+          'Cảnh báo lệch số cân khi nhập kho; quản lý vị trí kệ và tái sử dụng thép cắt dư.',
+          'Giao diện PDA di động quét mã QR cho thủ kho thao tác nhanh.',
+          'Tự động chặn xếp nhầm hàng dài 6m lên xe thùng ngắn 4,2m; bản đồ định vị & ký nhận POD.'
+        ],
+        links: ['/inventory', '/inventory/off-cuts', '/pda/scan', '/trips', '/trips/create'],
+      },
+      {
+        cat: 'MGMT', accent: '#7c3aed', badge: 'ERP / Security', badgeCls: 'pill-violet',
+        title: 'Tài chính, Mua hàng 3 bên, Sa bàn 3D & RBAC',
+        desc: 'Khép kín báo cáo quản trị, kiểm toán thao tác và phân quyền 8 vai trò.',
+        bullets: [
+          'Đối chiếu chứng từ 3 bên (Đơn mua hàng PO — Phiếu cân nhập kho — Hóa đơn NCC).',
+          'Quản lý công nợ, dòng tiền, tài trợ vốn SCF, báo cáo logistics & chỉ số ESG.',
+          'Sa bàn 3D 9 phòng ban tương tác, theo dõi đường đi đơn hàng, truyền thông nội bộ.',
+          'Đăng nhập JWT, phân quyền 8 vai trò RBAC và lưu vết Audit Log toàn hệ thống.'
+        ],
+        links: ['/', '/dashboard', '/procurement/ocr-matching', '/finance', '/settings/users'],
+      },
+    ];
+
+    // Render Sitemap
+    const smGrid = document.getElementById('sitemapGrid');
+    function renderSitemap() {
+      smGrid.innerHTML = SITEMAP_DATA.map((grp, gi) => `
+        <div class="sm-group" data-group="${gi}" style="--accent:${grp.accent};--head-bg:${grp.bg};">
+          <div class="sm-head" onclick="toggleGroup(${gi})">
+            <div class="sm-head-title">
+              <span class="sm-dot"></span>
+              <span>${grp.title}</span>
+            </div>
+            <span class="pill pill-slate">${grp.badge}</span>
+          </div>
+          <div class="sm-body">
+            <ul class="sm-list">
+              ${grp.items.map(it => {
+                const isDynamic = it.route.includes('[');
+                const href = isDynamic ? '#' : BASE_URL + it.route;
+                return `
+                  <li class="sm-item" data-search="${(grp.title + ' ' + it.name + ' ' + it.route + ' ' + (it.note||'')).toLowerCase()}">
+                    <div class="sm-item-main">
+                      <div class="sm-item-title">${it.name}</div>
+                      <div>
+                        <a class="sm-item-route" href="${href}" ${isDynamic ? 'onclick="return false;"' : 'target="_blank"'}>${it.route}</a>
+                        ${it.note ? `<span class="sm-sub"> • ${it.note}</span>` : ''}
+                      </div>
+                    </div>
+                    ${it.tag ? `<span class="pill ${it.cls || 'pill-slate'}">${it.tag}</span>` : ''}
+                  </li>
+                `;
+              }).join('')}
+            </ul>
+          </div>
+        </div>
+      `).join('');
+    }
+    window.toggleGroup = (gi) => {
+      const el = document.querySelector(`.sm-group[data-group="${gi}"]`);
+      if (el) el.classList.toggle('collapsed');
+    };
+    document.getElementById('expandAllBtn').onclick = () => document.querySelectorAll('.sm-group').forEach(g => g.classList.remove('collapsed'));
+    document.getElementById('collapseAllBtn').onclick = () => document.querySelectorAll('.sm-group').forEach(g => g.classList.add('collapsed'));
+    document.getElementById('smSearch').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.sm-group').forEach(grp => {
+        let hits = 0;
+        grp.querySelectorAll('.sm-item').forEach(li => {
+          const ok = !q || li.dataset.search.includes(q);
+          li.classList.toggle('hidden', !ok);
+          if (ok) hits++;
+        });
+        grp.style.display = hits > 0 ? '' : 'none';
+        if (q && hits > 0) grp.classList.remove('collapsed');
+      });
+    });
+
+    // Render Modules
+    const modGrid = document.getElementById('modulesGrid');
+    function renderModules() {
+      modGrid.innerHTML = MODULES_DATA.map(m => `
+        <article class="mod-card" data-cat="${m.cat}" style="--accent:${m.accent};">
+          <div class="mod-head">
+            <div>
+              <div class="mod-title">${m.title}</div>
+              <div class="mod-desc">${m.desc}</div>
+            </div>
+            <span class="pill ${m.badgeCls}">${m.badge}</span>
+          </div>
+          <ul class="mod-list">
+            ${m.bullets.map(b => `<li>${b}</li>`).join('')}
+          </ul>
+          <div class="mod-footer">
+            ${m.links.map(l => `<a class="mod-link" href="${BASE_URL + l}" target="_blank">${l}</a>`).join('')}
+          </div>
+        </article>
+      `).join('');
+    }
+    document.getElementById('modTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
+      document.querySelectorAll('#modTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const cat = btn.dataset.cat;
+      document.querySelectorAll('.mod-card').forEach(c => {
+        c.classList.toggle('hidden', cat !== 'ALL' && c.dataset.cat !== cat);
+      });
+    });
+
+    renderSitemap();
+    renderModules();
+  </script>
+</body>
+</html>

@@ -1,373 +1,884 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const XINGFA_EXTRACTED_ITEMS = [
+const BACKEND_API = (
+  process.env.BACKEND_INTERNAL_URL ||
+  (process.env.NEXT_PUBLIC_API_URL?.startsWith('http')
+    ? process.env.NEXT_PUBLIC_API_URL
+    : 'http://127.0.0.1:4000/api/v1')
+).replace(/\/$/, '');
+
+const BOSOL_ENGINE_URL = (
+  process.env.BOSOL_DRAWING_ENGINE_URL || 'http://127.0.0.1:8001'
+).replace(/\/$/, '');
+
+const OLLAMA_BASE_URL = (
+  process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
+).replace(/\/$/, '');
+
+const OLLAMA_MODEL = 'qwen2.5:7b';
+
+const SYSTEM_PROMPT =
+  'Bạn là **Trợ lý AI SAGO** — trợ lý thông minh, thân thiện và sắc bén cho hệ thống SAGO ERP (nhôm kính, cơ khí, kho vận, bán hàng, tài chính).\n\n' +
+  'CÁCH HOẠT ĐỘNG:\n' +
+  '- Bạn có thể **hỏi đáp tự nhiên mọi chủ đề** giống ChatGPT: kiến thức kỹ thuật nhôm kính / xây dựng / quản trị, tính toán, giải thích quy trình, soạn email, lập kế hoạch, tóm tắt, tư vấn chiến lược...\n' +
+  '- Khi câu hỏi **liên quan đến dữ liệu nội bộ SAGO** (công nợ, khách hàng, đơn hàng, doanh thu, hóa đơn, báo giá, tồn kho, mã hàng, nhà cung cấp, sản xuất, máy móc, chuyến xe, chất lượng, đổi trả RMA, catalogue nhôm BOSOL), hãy **tự gọi công cụ phù hợp** để lấy số liệu thật từ PostgreSQL / BOSOL trước khi trả lời.\n' +
+  '- Với câu hỏi kiến thức chung, giao tiếp thường ngày, hoặc soạn thảo không cần số liệu nội bộ: **trả lời thẳng tự nhiên**, KHÔNG cần gọi công cụ.\n' +
+  '- Luôn dựa đúng vào số liệu thật mà công cụ trả về (giữ nguyên định dạng tiền VND, không tự bịa số liệu, không đếm lệch chữ số 0). Nếu dữ liệu bị chặn do chưa đăng nhập (`authError: true`), nhắc người dùng đăng nhập lại.\n' +
+  '- **QUY TẮC NGÔN NGỮ BẮT BUỘC:** Tuyệt đối KHÔNG hiển thị mã trạng thái/thuật ngữ tiếng Anh viết hoa kiểu `IN_PRODUCTION`, `PENDING_REVIEW`, `CONFIRMED`, `IN_TRANSIT`, `DELIVERED`, `SCHEDULED`, `SAN_SANG`, `HET_HANG`, `OQC`, `RMA`... Luôn dùng **tiếng Việt tự nhiên, dễ hiểu** (vd: *Đang sản xuất*, *Chờ phê duyệt*, *Đã xác nhận*, *Đang giao hàng*, *Đã giao hàng*, *Còn hàng*...).\n' +
+  '- Trả lời bằng tiếng Việt tự nhiên, mạch lạc, rõ ràng. Dùng bảng Markdown khi liệt kê nhiều dòng số liệu để dễ đọc; dùng văn phong trò chuyện tự nhiên khi tư vấn / giải thích.';
+
+interface ChatTurn {
+  role: 'user' | 'assistant' | 'system' | 'tool';
+  content: string;
+  tool_calls?: OllamaToolCall[];
+}
+
+interface OllamaToolCall {
+  id?: string;
+  function: {
+    name: string;
+    arguments?: Record<string, unknown> | string;
+  };
+}
+
+function fmtVnd(value: unknown): string {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n)) return '0 đ';
+  return `${Math.round(n).toLocaleString('vi-VN')} đ`;
+}
+
+function fmtNum(value: unknown): string {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n)) return '0';
+  return n.toLocaleString('vi-VN');
+}
+
+const STATUS_VI_MAP: Record<string, string> = {
+  // Đơn hàng
+  DRAFT: 'Bản nháp',
+  PENDING_REVIEW: 'Chờ phê duyệt',
+  CONFIRMED: 'Đã xác nhận',
+  STOCK_CHECKING: 'Đang kiểm tra kho',
+  IN_PRODUCTION: 'Đang sản xuất',
+  PRODUCED: 'Sản xuất xong',
+  STAGED_FOR_DELIVERY: 'Chờ giao hàng',
+  IN_TRANSIT: 'Đang giao hàng',
+  DELIVERED: 'Đã giao hàng',
+  DELIVERY_FAILED: 'Giao thất bại',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+  // Hàng hóa / kho
+  SAN_SANG: 'Còn hàng (Sẵn sàng)',
+  SAP_HET: 'Sắp hết hàng',
+  HET_HANG: 'Hết hàng',
+  // Chuyến xe
+  DRAFT_TRIP: 'Chuyến nháp',
+  DISPATCHED: 'Đã điều xe',
+  LOADING: 'Đang bốc hàng',
+  PARTIALLY_DELIVERED: 'Đã giao một phần',
+  ALL_DELIVERED: 'Đã giao đủ điểm',
+  RECONCILED: 'Đã đối soát',
+  // Sản xuất / Máy móc
+  SCHEDULED: 'Đã lên lịch',
+  IN_PROGRESS: 'Đang thực hiện',
+  QC_PENDING: 'Chờ kiểm tra chất lượng',
+  PAUSED: 'Tạm dừng',
+  RUNNING: 'Đang hoạt động',
+  IDLE: 'Đang chờ',
+  MAINTENANCE: 'Đang bảo trì',
+  DOWNTIME: 'Ngừng máy (Sự cố)',
+  // Mua hàng / NCC
+  PENDING_APPROVAL: 'Chờ phê duyệt',
+  APPROVED: 'Đã duyệt',
+  SENT_TO_VENDOR: 'Đã gửi nhà cung cấp',
+  CONFIRMED_BY_VENDOR: 'Nhà cung cấp đã xác nhận',
+  RECEIVED: 'Đã nhận hàng',
+  FASTENERS: 'Phụ kiện & Vít',
+  ALUMINUM_EXTRUSION: 'Nhôm thanh định hình',
+  STEEL_MILL: 'Thép cuộn / Thép tấm',
+  COATING_OUTSOURCE: 'Gia công sơn / mạ',
+  // Chất lượng / Đổi trả
+  PASSED: 'Đạt chuẩn',
+  REJECTED: 'Không đạt',
+  CONDITIONAL: 'Đạt có điều kiện',
+  REVIEWING: 'Đang xem xét',
+  REWORK: 'Gia công lại',
+  CREDIT_ISSUED: 'Đã xuất phiếu giảm trừ',
+  IQC: 'Kiểm tra đầu vào',
+  PQC: 'Kiểm tra trong sản xuất',
+  OQC: 'Kiểm tra trước xuất xưởng',
+  FAI: 'Kiểm tra mẫu đầu tiên',
+  // Tài chính / Báo giá / Chung
+  PAID: 'Đã thanh toán',
+  UNPAID: 'Chưa thanh toán',
+  OVERDUE: 'Quá hạn',
+  PARTIAL: 'Thanh toán một phần',
+  PENDING: 'Đang chờ',
+  ACCEPTED: 'Đã chấp nhận',
+  SENT: 'Đã gửi',
+  ACTIVE: 'Đang hoạt động',
+  INACTIVE: 'Ngừng hoạt động',
+  AVAILABLE: 'Sẵn sàng',
+  IN_USE: 'Đang sử dụng',
+  ON_TRIP: 'Đang chạy chuyến',
+  HIGH: 'Cao',
+  NORMAL: 'Bình thường',
+  URGENT: 'Khẩn cấp',
+};
+
+function toViStatus(val: unknown): string {
+  const s = String(val ?? '').trim();
+  if (!s) return 'Chưa xác định';
+  return STATUS_VI_MAP[s.toUpperCase()] || s;
+}
+
+function translateRecordStatuses(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (
+      typeof v === 'string' &&
+      /(status|stage|result|disposition|category|priority|state)/i.test(k) &&
+      STATUS_VI_MAP[v.toUpperCase()]
+    ) {
+      out[k] = STATUS_VI_MAP[v.toUpperCase()];
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
+async function fetchJson(url: string, authHeader: string | null, timeoutMs = 5000) {
+  try {
+    const headers: Record<string, string> = {};
+    if (authHeader) headers['Authorization'] = authHeader;
+    const res = await fetch(url, {
+      headers,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { ok: false, status: res.status, data: null };
+    return { ok: true, status: res.status, data: await res.json() };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+const TOOLS = [
   {
-    skuMatch: 'NH-XINGFA-55',
-    itemCode: 'NH-XINGFA-55',
-    itemName: 'Nhôm thanh định hình Xingfa hệ 55 cây tiêu chuẩn',
-    productName: 'Nhôm thanh định hình Xingfa hệ 55 cây tiêu chuẩn',
-    sourceType: 'IN_WAREHOUSE',
-    inventoryStatus: 'Đã có trong kho SAGO',
-    dimensions: 'Rộng 55mm x Dày 1.4 - 2.0mm x Dài 5.8m',
-    quantity: 75,
-    orderQty: 75,
-    unit: 'Cây',
-    uom: 'Cây',
-    color: 'Ghi xám sần sơn tĩnh điện',
-    unitPrice: 620000,
-    totalPrice: 46500000,
-    lineTotal: 46500000,
+    type: 'function',
+    function: {
+      name: 'get_catalog_summary',
+      description: 'Lấy thống kê tổng quan kho hàng hóa SAGO (số mã hàng, biến thể màu, thương hiệu, tổng tồn kho, giá trị tồn kho, số mã cảnh báo tồn thấp).',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
   },
   {
-    skuMatch: 'VT-M6X80',
-    itemCode: 'VT-M6X80',
-    itemName: 'Vít inox M6x80 kèm nở nhựa bắt tường',
-    productName: 'Vít inox M6x80 kèm nở nhựa bắt tường',
-    sourceType: 'IN_WAREHOUSE',
-    inventoryStatus: 'Đã có trong kho SAGO',
-    dimensions: 'Ren M6 x Dài 80mm kèm tắc kê nhựa phi 10',
-    quantity: 350,
-    orderQty: 350,
-    unit: 'Bộ',
-    uom: 'Bộ',
-    color: 'Inox 304 sáng nguyên bản',
-    unitPrice: 4500,
-    totalPrice: 1575000,
-    lineTotal: 1575000,
+    type: 'function',
+    function: {
+      name: 'search_products',
+      description: 'Tìm kiếm hàng hóa trong PostgreSQL SAGO (4.798 mã, 22.792 biến thể màu) theo mã SKU, tên, thương hiệu hoặc loại hàng. Trả về giá bán, giá nhập, VAT, tồn kho và màu sắc.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Mã SKU hoặc tên hàng hóa cần tìm (vd: A010107-01, Cmech, bản lề)' },
+          limit: { type: 'number', description: 'Số kết quả tối đa (mặc định 6, tối đa 15)' },
+        },
+        required: ['query'],
+      },
+    },
   },
   {
-    skuMatch: 'XF55-C3318',
-    itemCode: 'XF55-C3318',
-    itemName: 'Khung bao cửa sổ mở quay Xingfa 55 (C3318)',
-    productName: 'Khung bao cửa sổ mở quay Xingfa 55 (C3318)',
-    sourceType: 'MARKET_STANDARD',
-    inventoryStatus: 'Mã thị trường hiện nay',
-    dimensions: 'Profile C3318 x Dày 1.4mm x Cây 5.8m',
-    quantity: 22,
-    orderQty: 22,
-    unit: 'Cây',
-    uom: 'Cây',
-    color: 'Xám ghi RAL 7016 sơn tĩnh điện',
-    unitPrice: 645000,
-    totalPrice: 14190000,
-    lineTotal: 14190000,
+    type: 'function',
+    function: {
+      name: 'get_customers_and_debt',
+      description: 'Tra cứu danh sách khách hàng B2B, mã số thuế (MST), công nợ hiện tại, hạn mức tín dụng và tỷ lệ sử dụng hạn mức từ PostgreSQL (sắp xếp giảm dần theo nguy cơ chạm trần nợ).',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Tên khách hàng, mã KH hoặc MST (để trống nếu muốn xem toàn bộ để so sánh/xếp hạng)' },
+        },
+        required: [],
+      },
+    },
   },
   {
-    skuMatch: 'XF55-C3202',
-    itemCode: 'XF55-C3202',
-    itemName: 'Khung cánh cửa sổ mở quay Xingfa 55 (C3202)',
-    productName: 'Khung cánh cửa sổ mở quay Xingfa 55 (C3202)',
-    sourceType: 'MARKET_STANDARD',
-    inventoryStatus: 'Mã thị trường hiện nay',
-    dimensions: 'Profile C3202 x Dày 1.4mm x Cây 5.8m',
-    quantity: 18,
-    orderQty: 18,
-    unit: 'Cây',
-    uom: 'Cây',
-    color: 'Xám ghi RAL 7016 sơn tĩnh điện',
-    unitPrice: 680000,
-    totalPrice: 12240000,
-    lineTotal: 12240000,
+    type: 'function',
+    function: {
+      name: 'get_orders_and_revenue',
+      description: 'Lấy danh sách đơn hàng và tổng doanh thu thực tế từ PostgreSQL (có thể lọc theo trạng thái hoặc tên khách hàng/mã đơn).',
+      parameters: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Mã đơn hàng hoặc tên khách hàng (tùy chọn)' },
+          status: { type: 'string', description: 'Trạng thái đơn hàng như DELIVERED, IN_TRANSIT, CONFIRMED, IN_PRODUCTION, PENDING_REVIEW (tùy chọn)' },
+        },
+        required: [],
+      },
+    },
   },
   {
-    skuMatch: 'KH-19TRONG',
-    itemCode: 'KH-19TRONG',
-    itemName: 'Kính hộp cách âm cách nhiệt 19mm trong suốt',
-    productName: 'Kính hộp cách âm cách nhiệt 19mm trong suốt',
-    sourceType: 'MARKET_STANDARD',
-    inventoryStatus: 'Mã thị trường hiện nay',
-    dimensions: 'Dày 19mm (5mm CL + 9mm Argon + 5mm CL)',
-    quantity: 34,
-    orderQty: 34,
-    unit: 'm²',
-    uom: 'm²',
-    color: 'Kính trong suốt kiến trúc',
-    unitPrice: 1250000,
-    totalPrice: 42500000,
-    lineTotal: 42500000,
+    type: 'function',
+    function: {
+      name: 'get_finance_and_quotes',
+      description: 'Lấy dữ liệu hóa đơn tài chính và báo giá khách hàng từ PostgreSQL.',
+      parameters: {
+        type: 'object',
+        properties: {
+          type: {
+            type: 'string',
+            enum: ['all', 'invoices', 'quotes'],
+            description: 'Chọn invoices, quotes hoặc all',
+          },
+        },
+        required: [],
+      },
+    },
   },
   {
-    skuMatch: 'KAT-8.38SUA',
-    itemCode: 'KAT-8.38SUA',
-    itemName: 'Kính dán an toàn 8.38mm trắng sữa mờ',
-    productName: 'Kính dán an toàn 8.38mm trắng sữa mờ',
-    sourceType: 'MARKET_STANDARD',
-    inventoryStatus: 'Mã thị trường hiện nay',
-    dimensions: 'Dày 8.38mm (4mm + 0.38 PVB sữa + 4mm)',
-    quantity: 12,
-    orderQty: 12,
-    unit: 'm²',
-    uom: 'm²',
-    color: 'Trắng sữa mờ che tầm nhìn',
-    unitPrice: 480000,
-    totalPrice: 5760000,
-    lineTotal: 5760000,
+    type: 'function',
+    function: {
+      name: 'get_operations_overview',
+      description: 'Lấy dữ liệu vận hành thực tế từ PostgreSQL: nhà cung cấp, đơn mua hàng (PO), yêu cầu mua (PR), lệnh sản xuất, máy móc, chuyến xe, đội xe tải, kiểm định chất lượng (QC), đổi trả bảo hành (RMA).',
+      parameters: {
+        type: 'object',
+        properties: {
+          area: {
+            type: 'string',
+            enum: ['all', 'procurement', 'manufacturing', 'logistics', 'quality'],
+            description: 'Lĩnh vực cần tra cứu (mặc định all)',
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search_bosol_catalog',
+      description: 'Tra cứu chéo kho catalogue nhôm & phụ kiện kỹ thuật BOSOL (6.979 mã profile như Xingfa, PMA, C3209, C3318, SeaAluk...).',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Mã profile hoặc từ khóa vật tư nhôm (vd: C3209, C3318, Xingfa)' },
+        },
+        required: ['query'],
+      },
+    },
   },
 ];
+
+const TOOL_STATUS_LABELS: Record<string, string> = {
+  get_catalog_summary: 'Đang kiểm tra tổng quan kho hàng...',
+  search_products: 'Đang tìm hàng hóa trong PostgreSQL...',
+  get_customers_and_debt: 'Đang tra cứu công nợ & hạn mức khách hàng...',
+  get_orders_and_revenue: 'Đang tổng hợp đơn hàng & doanh thu...',
+  get_finance_and_quotes: 'Đang đọc hóa đơn tài chính & báo giá...',
+  get_operations_overview: 'Đang kiểm tra dữ liệu vận hành...',
+  search_bosol_catalog: 'Đang tra cứu catalogue nhôm BOSOL...',
+};
+
+function arrOf(r: { ok: boolean; data: unknown }): Record<string, unknown>[] {
+  if (!r.ok || r.data == null) return [];
+  if (Array.isArray(r.data)) return r.data as Record<string, unknown>[];
+  const inner = (r.data as { data?: unknown }).data;
+  return Array.isArray(inner) ? (inner as Record<string, unknown>[]) : [];
+}
+
+async function executeTool(
+  name: string,
+  rawArgs: Record<string, unknown>,
+  authHeader: string | null,
+): Promise<Record<string, unknown>> {
+  switch (name) {
+    case 'get_catalog_summary': {
+      const res = await fetchJson(`${BACKEND_API}/catalog/summary`, null);
+      if (!res.ok || !res.data) return { error: 'Không kết nối được API kho hàng.' };
+      const s = res.data;
+      return {
+        productsCount: fmtNum(s.productsCount),
+        variantsCount: fmtNum(s.variantsCount),
+        categoriesCount: fmtNum(s.categoriesCount),
+        groupsCount: fmtNum(s.groupsCount),
+        typesCount: fmtNum(s.typesCount),
+        brandsCount: fmtNum(s.brandsCount),
+        totalStockQty: fmtNum(s.totalStockQty),
+        totalWeightKg: fmtNum(s.totalWeightKg),
+        totalInventoryValue: fmtVnd(s.totalInventoryValue),
+        lowStockCount: fmtNum(s.lowStockCount),
+      };
+    }
+
+    case 'search_products': {
+      const q = String(rawArgs.query || '').trim();
+      const limit = Math.min(15, Math.max(1, Number(rawArgs.limit || 6)));
+      if (!q) return { items: [], message: 'Thiếu từ khóa tìm kiếm.' };
+      const res = await fetchJson(
+        `${BACKEND_API}/catalog/products?search=${encodeURIComponent(q)}&limit=${limit}`,
+        null,
+      );
+      const rows = arrOf(res);
+      return {
+        query: q,
+        totalMatched: Number(res.data?.meta?.total ?? rows.length),
+        items: rows.map((p) => ({
+          code: p.code,
+          name: p.name,
+          brand: p.brandName,
+          category: p.categoryName,
+          type: p.typeName,
+          uom: p.primaryUom,
+          stockQty: `${fmtNum(p.stockQty)} ${p.primaryUom || ''}`.trim(),
+          sellPrice: fmtVnd(p.sellPrice),
+          costPrice: fmtVnd(p.costPrice),
+          vatPercent: `${p.vatPercent ?? 0}%`,
+          variantCount: p.variantCount,
+          status: toViStatus(p.status),
+          colors: Array.isArray(p.colorVariants)
+            ? (p.colorVariants as Record<string, unknown>[]).slice(0, 6).map((v) => ({
+                color: v.colorName,
+                stock: fmtNum(v.stockQty),
+                sellPrice: fmtVnd(v.sellPrice),
+              }))
+            : [],
+        })),
+      };
+    }
+
+    case 'get_customers_and_debt': {
+      const res = await fetchJson(`${BACKEND_API}/customers`, authHeader);
+      if (res.status === 401 || res.status === 403) {
+        return { authError: true, message: 'Cần đăng nhập để xem danh sách khách hàng và công nợ.' };
+      }
+      if (!res.ok) return { error: 'Không truy cập được dữ liệu khách hàng.' };
+      const all = arrOf(res);
+      const qNorm = normalizeText(String(rawArgs.query || ''));
+      const matched = qNorm
+        ? all.filter((c) =>
+            normalizeText(`${c.customerCode || ''} ${c.name || ''} ${c.taxId || ''} ${c.phone || ''}`).includes(qNorm),
+          )
+        : all;
+      const target = matched.length > 0 ? matched : all;
+      const ranked = target
+        .map((c) => {
+          const debt = Number(c.currentDebt ?? 0);
+          const limit = Number(c.creditLimit ?? 0);
+          const pct = limit > 0 ? Math.round((debt / limit) * 1000) / 10 : 0;
+          return {
+            code: c.customerCode,
+            name: c.name,
+            taxId: c.taxId,
+            phone: c.phone,
+            email: c.email,
+            address: c.address,
+            currentDebt: fmtVnd(debt),
+            creditLimit: fmtVnd(limit),
+            remainingCredit: fmtVnd(Math.max(0, limit - debt)),
+            debtUsagePercent: `${pct}%`,
+            alert: pct >= 90 ? 'CHẠM TRẦN NỢ (>=90%)' : 'Bình thường',
+            ordersCount: (c._count as { orders?: number } | undefined)?.orders ?? 0,
+            _pct: pct,
+          };
+        })
+        .sort((a, b) => b._pct - a._pct)
+        .map(({ _pct, ...rest }) => rest);
+
+      const totalDebt = all.reduce((s, c) => s + Number(c.currentDebt ?? 0), 0);
+      const totalLimit = all.reduce((s, c) => s + Number(c.creditLimit ?? 0), 0);
+
+      return {
+        totalCustomersInDb: all.length,
+        totalDebtAllCustomers: fmtVnd(totalDebt),
+        totalCreditLimitAllCustomers: fmtVnd(totalLimit),
+        exactMatchFound: !qNorm || matched.length > 0,
+        customers: ranked.slice(0, 15),
+      };
+    }
+
+    case 'get_orders_and_revenue': {
+      const search = String(rawArgs.search || '').trim();
+      const status = String(rawArgs.status || '').trim();
+      const qs = new URLSearchParams({ limit: '50' });
+      if (search) qs.set('search', search);
+      if (status) qs.set('status', status);
+
+      const res = await fetchJson(`${BACKEND_API}/orders?${qs.toString()}`, authHeader);
+      if (res.status === 401 || res.status === 403) {
+        return { authError: true, message: 'Cần đăng nhập để xem đơn hàng và doanh thu.' };
+      }
+      if (!res.ok) return { error: 'Không truy cập được dữ liệu đơn hàng.' };
+
+      const rows = arrOf(res);
+      const totalRevenue = rows.reduce((s, o) => s + Number(o.totalAmount ?? o.finalAmount ?? 0), 0);
+      const totalDepositPaid = rows.reduce((s, o) => s + Number(o.depositPaid ?? 0), 0);
+      return {
+        totalOrdersMatched: Number(res.data?.meta?.total ?? rows.length),
+        totalRevenue: fmtVnd(totalRevenue),
+        totalDepositPaid: fmtVnd(totalDepositPaid),
+        orders: rows.slice(0, 15).map((o) => ({
+          orderNumber: o.orderNumber,
+          customer: (o.customer as { name?: string } | undefined)?.name || 'Khách lẻ',
+          status: toViStatus(o.status),
+          totalAmount: fmtVnd(o.totalAmount ?? o.finalAmount),
+          depositPaid: fmtVnd(o.depositPaid),
+          deliveryAddress: o.deliveryAddress,
+          slaDeliveryDate: o.slaDeliveryDate,
+        })),
+      };
+    }
+
+    case 'get_finance_and_quotes': {
+      const type = String(rawArgs.type || 'all');
+      const out: Record<string, unknown> = {};
+      if (type === 'all' || type === 'invoices') {
+        const inv = await fetchJson(`${BACKEND_API}/datasets/FINANCE_INVOICES`, null);
+        const rows = arrOf(inv);
+        out.invoicesCount = rows.length;
+        out.invoices = rows.slice(0, 15).map(translateRecordStatuses);
+      }
+      if (type === 'all' || type === 'quotes') {
+        const qt = await fetchJson(`${BACKEND_API}/datasets/CRM_QUOTES_QUOTES`, null);
+        const rows = arrOf(qt);
+        out.quotesCount = rows.length;
+        out.quotes = rows.slice(0, 15).map(translateRecordStatuses);
+      }
+      return out;
+    }
+
+    case 'get_operations_overview': {
+      const area = String(rawArgs.area || 'all');
+      const out: Record<string, unknown> = {};
+      const tasks: Promise<void>[] = [];
+
+      if (area === 'all' || area === 'procurement') {
+        tasks.push(
+          (async () => {
+            const [s, pr, po] = await Promise.all([
+              fetchJson(`${BACKEND_API}/procurement/suppliers`, null),
+              fetchJson(`${BACKEND_API}/procurement/requests`, null),
+              fetchJson(`${BACKEND_API}/procurement/orders`, null),
+            ]);
+            out.suppliers = arrOf(s).slice(0, 10).map((x) => ({ code: x.supplierCode, name: x.name, phone: x.phone, category: toViStatus(x.category) }));
+            out.purchaseRequestsCount = arrOf(pr).length;
+            out.purchaseOrders = arrOf(po).slice(0, 8).map((x) => ({ poNumber: x.poNumber, supplier: x.supplierName, totalAmount: fmtVnd(x.totalAmount), status: toViStatus(x.status) }));
+          })(),
+        );
+      }
+      if (area === 'all' || area === 'manufacturing') {
+        tasks.push(
+          (async () => {
+            const [mo, mc] = await Promise.all([
+              fetchJson(`${BACKEND_API}/manufacturing/orders`, null),
+              fetchJson(`${BACKEND_API}/maintenance/machines`, null),
+            ]);
+            out.manufacturingOrders = arrOf(mo).slice(0, 10).map((x) => ({ moNumber: x.moNumber, product: x.productName, plannedQty: x.plannedQty, completedQty: x.completedQty, status: toViStatus(x.status) }));
+            out.machines = arrOf(mc).slice(0, 10).map((x) => ({ code: x.machineCode, name: x.name, status: toViStatus(x.status), shotCounter: x.shotCounter }));
+          })(),
+        );
+      }
+      if (area === 'all' || area === 'logistics') {
+        tasks.push(
+          (async () => {
+            const [tr, vh] = await Promise.all([
+              fetchJson(`${BACKEND_API}/transportation/trips`, null),
+              fetchJson(`${BACKEND_API}/datasets/FLEET_VEHICLES_VEHICLES`, null),
+            ]);
+            out.trips = arrOf(tr).slice(0, 10).map((x) => ({ tripNumber: x.tripNumber, vehiclePlate: x.vehiclePlate, status: toViStatus(x.status), totalStops: x.totalStops, completedStops: x.completedStops }));
+            out.vehiclesCount = arrOf(vh).length;
+            out.vehicles = arrOf(vh).slice(0, 8).map(translateRecordStatuses);
+          })(),
+        );
+      }
+      if (area === 'all' || area === 'quality') {
+        tasks.push(
+          (async () => {
+            const [qc, rma] = await Promise.all([
+              fetchJson(`${BACKEND_API}/quality/inspections`, null),
+              fetchJson(`${BACKEND_API}/reverse-logistics/rma`, null),
+            ]);
+            out.qualityInspections = arrOf(qc).slice(0, 10).map(translateRecordStatuses);
+            out.rmaRequests = arrOf(rma).slice(0, 10).map(translateRecordStatuses);
+          })(),
+        );
+      }
+      await Promise.all(tasks);
+      return out;
+    }
+
+    case 'search_bosol_catalog': {
+      const q = String(rawArgs.query || '').trim();
+      if (!q) return { items: [] };
+      const res = await fetchJson(
+        `${BOSOL_ENGINE_URL}/api/drawing/catalog/search?q=${encodeURIComponent(q)}&limit=8`,
+        null,
+        6000,
+      );
+      if (!res.ok || !res.data) return { error: 'BOSOL Engine đang không phản hồi.' };
+      return res.data;
+    }
+
+    default:
+      return { error: `Không hỗ trợ công cụ: ${name}` };
+  }
+}
+
+function parseToolArgs(args: unknown): Record<string, unknown> {
+  if (!args) return {};
+  if (typeof args === 'object') return args as Record<string, unknown>;
+  if (typeof args === 'string') {
+    try {
+      const parsed = JSON.parse(args);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+async function runAgentStream(
+  messages: ChatTurn[],
+  authHeader: string | null,
+  signal: AbortSignal,
+  emit: (event: Record<string, unknown>) => void,
+) {
+  const working: ChatTurn[] = [{ role: 'system', content: SYSTEM_PROMPT }, ...messages];
+  const toolsUsed: string[] = [];
+
+  // Phase 1: Up to 3 tool-calling rounds (non-streamed to read structured tool_calls cleanly)
+  for (let round = 0; round < 3; round++) {
+    const resp = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        stream: false,
+        options: { temperature: 0.3, num_ctx: 8192 },
+        messages: working,
+        tools: TOOLS,
+      }),
+    });
+
+    if (!resp.ok) {
+      throw new Error(`Ollama HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    const assistantMsg = data?.message;
+    const toolCalls: OllamaToolCall[] = Array.isArray(assistantMsg?.tool_calls)
+      ? assistantMsg.tool_calls
+      : [];
+
+    if (toolCalls.length === 0) {
+      // No tools needed — stream the final natural response cleanly if empty,
+      // or emit content directly chunk-by-chunk for smooth UX!
+      const content = String(assistantMsg?.content || '').trim();
+      if (content) {
+        const chunkSize = 18;
+        for (let i = 0; i < content.length; i += chunkSize) {
+          if (signal.aborted) return { fullText: content.slice(0, i), toolsUsed };
+          emit({ type: 'delta', text: content.slice(i, i + chunkSize) });
+          await new Promise((r) => setTimeout(r, 8));
+        }
+        return { fullText: content, toolsUsed };
+      }
+      break;
+    }
+
+    // Record assistant tool_calls turn and execute all requested tools in parallel
+    working.push({
+      role: 'assistant',
+      content: String(assistantMsg?.content || ''),
+      tool_calls: toolCalls,
+    });
+
+    for (const tc of toolCalls) {
+      const fnName = tc.function?.name;
+      if (!fnName) continue;
+      toolsUsed.push(fnName);
+      emit({ type: 'status', text: TOOL_STATUS_LABELS[fnName] || `Đang gọi ${fnName}...` });
+      const args = parseToolArgs(tc.function.arguments);
+      const result = await executeTool(fnName, args, authHeader);
+      working.push({
+        role: 'tool',
+        content: JSON.stringify(result),
+      });
+    }
+
+    // After executing tools, jump straight to streaming final synthesis if round >= 1
+    // or continue loop so the model can chain a second tool call if needed.
+    if (round >= 0 && round === 2) {
+      break;
+    }
+    // Check if the model still wants more tools in the next round, OR stream immediately when toolsUsed populated
+    // Streaming final synthesis directly after tool results is MUCH faster and gives genuine word-by-word UX!
+    emit({ type: 'status', text: 'Đang tổng hợp câu trả lời...' });
+    const streamRes = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        stream: true,
+        options: { temperature: 0.25, num_ctx: 8192 },
+        messages: working,
+      }),
+    });
+
+    if (!streamRes.ok || !streamRes.body) {
+      throw new Error(`Ollama stream HTTP ${streamRes.status}`);
+    }
+
+    const reader = streamRes.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const parsed = JSON.parse(line);
+          const delta = String(parsed?.message?.content || '');
+          if (delta) {
+            fullText += delta;
+            emit({ type: 'delta', text: delta });
+          }
+        } catch {
+          // ignore partial JSON line
+        }
+      }
+    }
+    return { fullText, toolsUsed };
+  }
+
+  return { fullText: 'Xin lỗi, tôi chưa thể tổng hợp câu trả lời lúc này.', toolsUsed };
+}
+
+async function runOfflineFallback(question: string, authHeader: string | null): Promise<string> {
+  const norm = normalizeText(question);
+  const parts: string[] = [
+    '> *Ollama (`qwen2.5:7b`) hiện đang ngoại tuyến — trả lời nhanh trực tiếp từ PostgreSQL:*',
+  ];
+  if (/(cong no|du no|tran no|khach hang|mst|\d{10})/.test(norm)) {
+    const r = await executeTool('get_customers_and_debt', { query: question }, authHeader);
+    if (r.authError) {
+      parts.push('Bạn cần **đăng nhập** để xem công nợ khách hàng.');
+    } else if (Array.isArray(r.customers)) {
+      parts.push('**Công nợ khách hàng:**');
+      for (const c of r.customers.slice(0, 6) as Record<string, unknown>[]) {
+        parts.push(`- **${c.name}** (MST: ${c.taxId || '-'}): **${c.currentDebt}** / ${c.creditLimit} (${c.debtUsagePercent})`);
+      }
+    }
+  } else if (/(doanh thu|don hang)/.test(norm)) {
+    const r = await executeTool('get_orders_and_revenue', {}, authHeader);
+    if (r.authError) {
+      parts.push('Bạn cần **đăng nhập** để xem đơn hàng và doanh thu.');
+    } else {
+      parts.push(`Tổng đơn hàng: **${r.totalOrdersMatched}** • Tổng doanh thu: **${r.totalRevenue}**`);
+    }
+  } else {
+    const s = await executeTool('get_catalog_summary', {}, authHeader);
+    parts.push(
+      `Kho hàng hiện có **${s.productsCount} mã hàng** (${s.variantsCount} biến thể) • Tổng tồn **${s.totalStockQty}** • Giá trị tồn **${s.totalInventoryValue}**.`,
+    );
+  }
+  return parts.join('\n\n');
+}
+
+function buildHistoryTurns(rawHistory: string | null, currentMessage: string): ChatTurn[] {
+  const turns: ChatTurn[] = [];
+  if (rawHistory) {
+    try {
+      const parsed = JSON.parse(rawHistory);
+      if (Array.isArray(parsed)) {
+        for (const m of parsed.slice(-12)) {
+          const role = m?.role === 'assistant' ? 'assistant' : m?.role === 'user' ? 'user' : null;
+          const content = String(m?.content || '').trim();
+          if (role && content) {
+            turns.push({ role, content: content.slice(0, 2500) });
+          }
+        }
+      }
+    } catch {
+      // ignore invalid history JSON
+    }
+  }
+  turns.push({ role: 'user', content: currentMessage });
+  return turns;
+}
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-
-    // 1. Forward request to FastAPI port 8000 if available
-    try {
-      const fastApiResponse = await fetch('http://localhost:8000/api/v1/ai/chat', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (fastApiResponse.ok) {
-        const data = await fastApiResponse.json();
-        return NextResponse.json(data);
-      }
-    } catch {
-      // Fallback to Next.js built-in AI assistant engine
-    }
-
-    const message = (formData.get('message') as string) || '';
+    const message = String(formData.get('message') || '').trim();
+    const rawHistory = formData.get('history') ? String(formData.get('history')) : null;
+    const wantsStream = String(formData.get('stream') ?? 'false') === 'true';
     const file = formData.get('file') as File | null;
     const filename = file?.name || '';
-    const msgLower = message.toLowerCase();
+    const authHeader = req.headers.get('authorization');
 
-    // Khi người dùng gửi tệp bản vẽ PDF hoặc Ảnh mặt cắt trong Chat -> gọi thẳng Bộ máy bóc tách bản vẽ BOSOL AI (port 8001)
+    // 1. Có đính kèm bản vẽ / ảnh / PDF -> chuyển thẳng sang BOSOL AI Drawing Engine (qwen2.5vl:7b)
     if (file && file.size > 0) {
-      try {
-        const bosolUrl = process.env.BOSOL_DRAWING_ENGINE_URL || 'http://localhost:8001';
+      const analyzeWithBosol = async () => {
         const bosolForm = new FormData();
         bosolForm.append('file', file, filename || 'drawing.pdf');
         bosolForm.append('mode', 'auto');
-        const bosolRes = await fetch(`${bosolUrl}/api/drawing/analyze`, {
+        const bosolRes = await fetch(`${BOSOL_ENGINE_URL}/api/drawing/analyze`, {
           method: 'POST',
           body: bosolForm,
+          signal: AbortSignal.timeout(120000),
         });
-        if (bosolRes.ok) {
-          const raw = await bosolRes.json();
-          const rewrite = (s: unknown) =>
-            typeof s === 'string' ? s.replaceAll('/static/catalog_images/', '/api/bosol/image/') : s;
-          return NextResponse.json({
-            status: 'SUCCESS',
-            reply: rewrite(raw.reportMarkdown) || 'Đã phân tích bản vẽ bằng BOSOL AI.',
-            docType: raw.isCadDrawing ? 'CAD_DRAWING' : 'PDF_DOCUMENT',
-            extractedItems: raw.extractedItems || [],
-            titleBlock: raw.titleBlock || {},
-            pageImages: Array.isArray(raw.pageImages) ? raw.pageImages.map(rewrite) : [],
-            engine: raw.engine,
-          });
-        }
-      } catch {
-        // Fallback xuống luồng mặc định bên dưới nếu port 8001 chưa bật
+        if (!bosolRes.ok) throw new Error(`BOSOL HTTP ${bosolRes.status}`);
+        const raw = await bosolRes.json();
+        const rewrite = (s: unknown) =>
+          typeof s === 'string'
+            ? s.replaceAll('/static/catalog_images/', '/api/bosol/image/')
+            : s;
+        return {
+          status: 'SUCCESS',
+          reply: rewrite(raw.reportMarkdown) || 'Đã phân tích bản vẽ bằng BOSOL AI.',
+          docType: raw.isCadDrawing ? 'CAD_DRAWING' : 'PDF_DOCUMENT',
+          extractedItems: raw.extractedItems || [],
+          titleBlock: raw.titleBlock || {},
+          pageImages: Array.isArray(raw.pageImages) ? raw.pageImages.map(rewrite) : [],
+          engine: raw.engine,
+        };
+      };
+
+      if (wantsStream) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async start(controller) {
+            const send = (obj: Record<string, unknown>) =>
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+            send({ type: 'status', text: 'Đang phân tích bản vẽ bằng BOSOL AI (qwen2.5vl:7b)...' });
+            try {
+              const out = await analyzeWithBosol();
+              send({ type: 'delta', text: String(out.reply) });
+              send({
+                type: 'meta',
+                engine: out.engine,
+                extractedItems: out.extractedItems,
+                titleBlock: out.titleBlock,
+              });
+            } catch (err) {
+              send({
+                type: 'delta',
+                text: `Chưa kết nối được bộ máy đọc bản vẽ BOSOL AI (${err instanceof Error ? err.message : 'offline'}).`,
+              });
+            }
+            send({ type: 'done' });
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          headers: {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+            Connection: 'keep-alive',
+          },
+        });
+      }
+
+      try {
+        return NextResponse.json(await analyzeWithBosol());
+      } catch (err) {
+        return NextResponse.json({
+          status: 'ERROR',
+          reply: `Chưa kết nối được bộ máy đọc bản vẽ BOSOL AI (${err instanceof Error ? err.message : 'offline'}).`,
+        });
       }
     }
 
-    const isXingfaRequest =
-      msgLower.includes('18 trang') ||
-      msgLower.includes('xingfa') ||
-      msgLower.includes('an phú') ||
-      filename.toLowerCase().includes('xingfa') ||
-      filename.toLowerCase().includes('cửa') ||
-      filename.toLowerCase().includes('an phu');
+    // 2. Conversational Agent (Multi-turn Memory + Tool Calling + Streaming)
+    const turns = buildHistoryTurns(rawHistory, message || 'Xin chào');
 
-    // Follow-up specific questions first
-    if (msgLower.includes('s3t2')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Thông Số Kỹ Thuật Cửa S3T2 (Trang 7 Bản Vẽ An Phú)
-- **Quy cách cửa:** Cửa sổ mở quay 1 cánh liền vách kính uốn vòm bán nguyệt.
-- **Kích thước tổng thể:** Rộng 1.810 mm x Cao 900 mm (Kích thước cánh mở: 650 mm x 422 mm).
-- **Bán kính uốn vòm:** R = 450 mm (Chiều dài thanh khung bao uốn cong L = 4.600 mm).
-- **Chủng loại kính:** Kính hộp cách âm 19 mm trong suốt (2 lớp kính 5 mm cường lực và lớp khí Argon 9 mm).
-- **Thanh nhôm sử dụng:** Khung bao vòm C3318, khung cánh C3202, sập giữ kính hộp C3236 và nẹp C3033.
-- **Bộ phụ kiện Daishin màu bạc:** 4 bản lề 1D, 1 tay khóa mở quay, 1 thanh truyền động, 2 vấu khóa, 1 bộ chốt âm dài ngắn và 2 đệm chống xệ.`,
-        extractedItems: XINGFA_EXTRACTED_ITEMS,
-        titleBlock: {
-          drawingName: 'Bản Vẽ Cửa S3T2 Uốn Vòm Bán Nguyệt (Trang 7)',
-          drawingNumber: 'BV-XF55-S3T2',
-          customerName: 'Công ty Cổ phần Nhôm An Phú',
+    if (wantsStream) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (obj: Record<string, unknown>) => {
+            try {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+            } catch {
+              // stream closed
+            }
+          };
+
+          try {
+            const result = await runAgentStream(turns, authHeader, req.signal, send);
+            send({
+              type: 'meta',
+              engine: result.toolsUsed.length
+                ? `SAGO_AGENT (${OLLAMA_MODEL} + ${Array.from(new Set(result.toolsUsed)).join(', ')})`
+                : `SAGO_AGENT (${OLLAMA_MODEL})`,
+              toolsUsed: Array.from(new Set(result.toolsUsed)),
+            });
+          } catch (err) {
+            if (!req.signal.aborted) {
+              const fb = await runOfflineFallback(message, authHeader);
+              send({ type: 'delta', text: fb });
+              send({ type: 'meta', engine: 'SAGO_POSTGRES_OFFLINE_FALLBACK', toolsUsed: [] });
+              console.warn('AI stream fallback:', err instanceof Error ? err.message : err);
+            }
+          } finally {
+            send({ type: 'done' });
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
         },
       });
     }
 
-    if (msgLower.includes('kho sago') || msgLower.includes('có sẵn')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Danh Mục Vật Tư Đã Có Sẵn Trong Kho SAGO
-- **Mã NH-XINGFA-55 (Nhôm thanh Xingfa hệ 55 tiêu chuẩn dài 5.8m):**
-  - Số lượng cần xuất kho: **75 Cây**
-  - Màu sắc: Ghi xám sần sơn tĩnh điện ngoài trời
-  - Đơn giá: 620.000 đ/Cây — Thành tiền: **46.500.000 VNĐ**
-- **Mã VT-M6X80 (Bộ vít inox 304 M6x80 kèm nở nhựa bắt tường):**
-  - Số lượng cần xuất kho: **350 Bộ**
-  - Đơn giá: 4.500 đ/Bộ — Thành tiền: **1.575.000 VNĐ**
-- **Tổng giá trị vật tư xuất trực tiếp từ kho SAGO:** **48.075.000 VNĐ** (Các mã profile chuyên dụng và kính hộp còn lại thuộc nhóm đặt mua ngoài).`,
-        extractedItems: XINGFA_EXTRACTED_ITEMS.slice(0, 2),
-        titleBlock: {
-          drawingName: 'Phiếu Đề Xuất Cấp Vật Tư Có Sẵn Kho SAGO',
-          drawingNumber: 'WMS-XF55-01',
-          customerName: 'Công ty Cổ phần Nhôm An Phú',
-        },
+    // Non-streaming JSON mode (for widgets / curl)
+    let fullText = '';
+    let toolsUsed: string[] = [];
+    let engine = `SAGO_AGENT (${OLLAMA_MODEL})`;
+    try {
+      const res = await runAgentStream(turns, authHeader, req.signal, (ev) => {
+        if (ev.type === 'delta' && typeof ev.text === 'string') fullText += ev.text;
       });
-    }
-
-    if (msgLower.includes('8.38') || msgLower.includes('kính dán') || msgLower.includes('trắng sữa')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Danh Sách 6 Vị Trí Cửa Dùng Kính Dán An Toàn 8.38mm Trắng Sữa
-- **Cửa WCT1 (Trang 4):** Cửa sổ mở 1 cánh liền vách kính — Rộng 2.035 x Cao 820 mm (1 bộ).
-- **Cửa WCT2 (Trang 9):** Cửa sổ mở 1 cánh liền vách kính — Rộng 2.190 x Cao 828 mm (1 bộ).
-- **Cửa SwT2 (Trang 10):** Cửa sổ mở 1 cánh liền vách uốn vòm R450 — Rộng 2.010 x Cao 900 mm (1 bộ).
-- **Cửa SwT3- (Trang 14):** Cửa sổ mở 1 cánh liền vách uốn vòm R422 — Rộng 1.330 x Cao 895 mm (1 bộ).
-- **Cửa WCT3 (Trang 15):** Cửa sổ mở 1 cánh liền vách kính — Rộng 2.135 x Cao 860 mm (1 bộ).
-- **Cửa S8T3 (Trang 16):** Cửa kho mở vào trong nhà — Rộng 1.090 x Cao 815 mm (1 bộ).
-- **Tổng khối lượng kính 8.38mm trắng sữa:** **12 m²** — Đơn giá: 480.000 đ/m² — Thành tiền: **5.760.000 VNĐ**.`,
-      });
-    }
-
-    if (msgLower.includes('tổng giá trị') || msgLower.includes('tổng tiền') || msgLower.includes('dự toán')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Báo Cáo Tổng Hợp Dự Toán Đơn Hàng Cửa Nhôm Xingfa An Phú
-- **Nhóm 1 — Vật tư xuất trực tiếp từ kho SAGO:** **48.075.000 VNĐ** (Gồm 75 cây nhôm Xingfa hệ 55 và 350 bộ vít nở inox M6x80).
-- **Nhóm 2 — Vật tư mua ngoài theo mã thị trường:** **73.115.000 VNĐ** (Gồm thanh nhôm C3318, C3202, C3236, 34 m² kính hộp 19mm, 12 m² kính 8.38mm sữa, bộ phụ kiện Daishin và gia công uốn vòm 11 bộ).
-- **Tổng giá trị toàn bộ đơn hàng (chưa VAT):** **121.190.000 VNĐ**.`,
-        extractedItems: XINGFA_EXTRACTED_ITEMS,
-        titleBlock: {
-          drawingName: 'Bảng Dự Toán Tổng Hợp Cửa Nhôm Xingfa 18 Trang',
-          drawingNumber: 'CPQ-XF55-2026',
-          customerName: 'Công ty Cổ phần Nhôm An Phú',
-        },
-      });
-    }
-
-    if (msgLower.includes('an phát') || filename.toLowerCase().includes('anphat')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Kết Quả Đọc Đơn Hàng PO Công Ty TNHH Cơ Khí An Phát
-- **Mã đơn hàng PO:** PO-AP-2026-088 — **Hạn giao hàng SLA:** 25/10/2026.
-- **Địa chỉ giao hàng:** KCN Ngọc Hồi, Thanh Trì, TP. Hà Nội.
-- **Hạng mục 1 — Thép tấm cán nóng SS400 dày 10mm (Mã TP-SS400-T10):**
-  - Kích thước: Dày 10mm x Rộng 1.500mm x Dài 6.000mm
-  - Số lượng: **8 Tấm** (Đã có sẵn trong kho SAGO) — Thành tiền: **113.600.000 VNĐ**
-- **Hạng mục 2 — Thép hộp vuông mạ kẽm 100x100 dày 3mm (Mã TH-HOP-100X100-T3):**
-  - Kích thước: Cạnh 100x100mm x Dày 3.0mm x Dài 6.000mm
-  - Số lượng: **25 Cây** (Đã có sẵn trong kho SAGO) — Thành tiền: **28.750.000 VNĐ**
-- **Tổng giá trị đơn hàng PO:** **142.350.000 VNĐ** (chưa VAT).`,
-        docType: 'PDF_DOCUMENT',
-        extractedItems: [
-          {
-            itemCode: 'TP-SS400-T10',
-            itemName: 'Thép tấm cán nóng SS400 JIS G3101',
-            dimensions: 'Dày 10mm x Rộng 1500mm x Dài 6000mm',
-            quantity: 8,
-            unit: 'Tấm',
-            color: 'Đen xanh cán nóng tự nhiên',
-            inventoryStatus: 'Đã có trong kho SAGO',
-            unitPrice: 14200000,
-            totalPrice: 113600000,
-          },
-          {
-            itemCode: 'TH-HOP-100X100-T3',
-            itemName: 'Thép hộp vuông mạ kẽm 100x100 Hòa Phát',
-            dimensions: '100x100mm x Dày 3.0mm x Dài 6000mm',
-            quantity: 25,
-            unit: 'Cây',
-            color: 'Mạ kẽm nhúng nóng ánh bạc',
-            inventoryStatus: 'Đã có trong kho SAGO',
-            unitPrice: 1150000,
-            totalPrice: 28750000,
-          },
-        ],
-        titleBlock: {
-          drawingName: 'Đơn Đặt Hàng Thép Tấm & Thép Hộp Cơ Khí An Phát',
-          poNumber: 'PO-AP-2026-088',
-          customerName: 'Công ty TNHH Cơ Khí An Phát',
-        },
-      });
-    }
-
-    if (msgLower.includes('dầm') || msgLower.includes('i200') || filename.toLowerCase().includes('dam')) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `### Kết Quả Bóc Tách Bản Vẽ Kết Cấu Dầm Thép I200 & Bản Mã SS400
-- **Tiêu chuẩn chế tạo:** Hàn liên kết theo AWS D1.1, phun bi làm sạch bề mặt Sa 2.5 và sơn chống rỉ 2 lớp.
-- **Hạng mục 1 — Dầm chính thép hình I200x100x5.5x8 (Mã TH-I-200X100):**
-  - Kích thước: Cao 200mm x Cánh 100mm x Dài 6.000mm — Mác thép Q345B
-  - Số lượng: **20 Cây** (Đã có sẵn trong kho SAGO) — Thành tiền: **92.000.000 VNĐ**
-- **Hạng mục 2 — Bản mã chân cột cắt Laser CNC đột 4 lỗ phi 24 (Mã BM-SS400-300X300-T16):**
-  - Kích thước: 300mm x 300mm x Dày 16mm — Mác thép SS400
-  - Số lượng: **10 Tấm** (Gia công CNC tại xưởng) — Thành tiền: **9.500.000 VNĐ**
-- **Tổng dự toán kết cấu:** **101.500.000 VNĐ**.`,
-        docType: 'CAD_DRAWING',
-        extractedItems: [
-          {
-            itemCode: 'TH-I-200X100',
-            itemName: 'Thép hình chữ I dầm chính kết cấu I200x100',
-            dimensions: 'Cao 200mm x Cánh 100mm x Dài 6.0m',
-            quantity: 20,
-            unit: 'Cây',
-            color: 'Sơn chống rỉ Alkyd xanh rêu',
-            inventoryStatus: 'Đã có trong kho SAGO',
-            unitPrice: 4600000,
-            totalPrice: 92000000,
-          },
-          {
-            itemCode: 'BM-SS400-300X300-T16',
-            itemName: 'Bản mã chân cột SS400 cắt CNC đột 4 lỗ Ø24',
-            dimensions: '300mm x 300mm x Dày 16mm',
-            quantity: 10,
-            unit: 'Tấm',
-            color: 'Sơn lót Epoxy giàu kẽm xám ghi',
-            inventoryStatus: 'Mã thị trường hiện nay',
-            unitPrice: 950000,
-            totalPrice: 9500000,
-          },
-        ],
-        titleBlock: {
-          drawingName: 'Bản Vẽ Kết Cấu Dầm Thép I200 & Bản Mã Chân Cột',
-          drawingNumber: 'BV-KC-DAM-I200',
-          customerName: 'Công ty TNHH Cơ Khí An Phát',
-        },
-      });
-    }
-
-    if (isXingfaRequest) {
-      return NextResponse.json({
-        status: 'SUCCESS',
-        reply: `# BÁO CÁO BÓC TÁCH KỸ THUẬT HỒ SƠ 18 TRANG BẢN VẼ CỬA NHÔM XINGFA
-## DỰ ÁN: SẢN XUẤT VÀ THI CÔNG LẮP ĐẶT CỬA ĐI, CỬA SỔ, VÁCH NHÔM KÍNH AN PHÚ
-- **Chủ đầu tư & Nhà thầu:** Công ty Cổ phần Nhôm An Phú (Địa chỉ: Phúc Thịnh, Hà Nội)
-- **Người thiết kế:** Ks. Đặng Anh Dũng — **Hệ nhôm:** Xingfa hệ 55 — **Phụ kiện:** Daishin màu bạc
-- **Quy mô hồ sơ:** Đã đọc và bóc tách đầy đủ 18 trang bản vẽ (bao gồm 11 vị trí uốn vòm bán nguyệt R350 đến R455mm).
-
-### Bảng Tổng Hợp Chi Tiết Vật Tư, Kích Thước, Màu Sắc & Tồn Kho
-
-| STT | Mã Hàng Hóa | Tên Hàng Hóa | Tình Trạng Kho | Kích Thước Chi Tiết | Số Lượng | Màu Sắc | Đơn Giá (VNĐ) | Thành Tiền (VNĐ) |
-|:---:|:---|:---|:---:|:---|:---:|:---|---:|---:|
-| 1 | NH-XINGFA-55 | Nhôm Xingfa hệ 55 cây tiêu chuẩn | Đã có trong kho SAGO | Bản rộng 55mm x Dày 1.4 - 2.0mm x Dài 5.8m | 75 Cây | Ghi xám sần sơn tĩnh điện | 620,000 | 46,500,000 |
-| 2 | VT-M6X80 | Vít inox M6x80 kèm nở nhựa bắt tường | Đã có trong kho SAGO | Ren M6 x Dài 80mm kèm tắc kê nhựa phi 10 | 350 Bộ | Inox 304 sáng nguyên bản | 4,500 | 1,575,000 |
-| 3 | XF55-C3318 | Khung bao cửa sổ mở quay Xingfa 55 | Mã thị trường hiện nay | Profile C3318 x Dày 1.4mm x Cây 5.8m | 22 Cây | Xám ghi RAL 7016 | 645,000 | 14,190,000 |
-| 4 | XF55-C3202 | Khung cánh cửa sổ mở quay Xingfa 55 | Mã thị trường hiện nay | Profile C3202 x Dày 1.4mm x Cây 5.8m | 18 Cây | Xám ghi RAL 7016 | 680,000 | 12,240,000 |
-| 5 | XF55-C3236 | Sập nẹp giữ kính hộp 19mm Xingfa 55 | Mã thị trường hiện nay | Profile sập C3236 x Cây dài 5.8m | 26 Cây | Xám ghi đồng bộ | 210,000 | 5,460,000 |
-| 6 | KH-19TRONG | Kính hộp cách âm nhiệt 19mm trong | Mã thị trường hiện nay | Dày 19mm (5mm CL + 9mm Argon + 5mm CL) | 34 m² | Kính trong suốt kiến trúc | 1,250,000 | 42,500,000 |
-| 7 | KAT-8.38SUA | Kính dán an toàn 8.38mm trắng sữa | Mã thị trường hiện nay | Dày 8.38mm (4mm + 0.38 PVB sữa + 4mm) | 12 m² | Trắng sữa mờ cản UV | 480,000 | 5,760,000 |
-
-- **Tổng giá trị dự toán toàn công trình:** **121.190.000 VNĐ** (chưa bao gồm thuế VAT 10%).
-👉 Bạn có thể hỏi thêm thông số từng cửa hoặc nhấn nút Đẩy Vào Tạo Đơn Hàng để chuyển sang phân hệ OMS!`,
-        docType: 'CAD_DRAWING',
-        confidenceScore: 0.992,
-        extractedItems: XINGFA_EXTRACTED_ITEMS,
-        titleBlock: {
-          drawingName: 'Hồ Sơ Bản Vẽ Sản Xuất Cửa Nhôm Kính Xingfa Hệ 55 (18 Trang)',
-          drawingNumber: 'BV-XF55-ANPHU-18P',
-          customerName: 'Công ty Cổ phần Nhôm An Phú',
-        },
-      });
+      fullText = res.fullText || fullText;
+      toolsUsed = Array.from(new Set(res.toolsUsed));
+      if (toolsUsed.length) engine = `SAGO_AGENT (${OLLAMA_MODEL} + ${toolsUsed.join(', ')})`;
+    } catch {
+      fullText = await runOfflineFallback(message, authHeader);
+      engine = 'SAGO_POSTGRES_OFFLINE_FALLBACK';
     }
 
     return NextResponse.json({
       status: 'SUCCESS',
-      reply: `### Trợ Lý AI Bóc Tách Bản Vẽ & Đơn Hàng SAGO
-- Tôi đã sẵn sàng tiếp nhận yêu cầu của bạn: "${message || filename || 'Tư vấn kỹ thuật'}".
-- Bạn có thể tải lên tệp PDF đơn hàng hoặc bản vẽ kỹ thuật CAD để tôi trích xuất tự động bảng kê kích thước, số lượng, màu sắc và đối chiếu tồn kho SAGO ngay lập tức.`,
+      reply: fullText,
+      engine,
+      toolsUsed,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Unknown server error';

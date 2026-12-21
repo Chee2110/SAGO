@@ -1,4 +1,5 @@
 'use client';
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -25,62 +26,11 @@ interface CustomFieldItem {
   sampleValue: string;
 }
 
-const INITIAL_CUSTOM_FIELDS: CustomFieldItem[] = [
-  {
-    id: 'CF-01',
-    targetEntity: 'ORDER',
-    fieldKey: 'customFields.projectDrawingCode',
-    label: 'Số hiệu bản vẽ tổng thể công trình',
-    dataType: 'TEXT',
-    required: true,
-    ginIndexed: true,
-    sampleValue: 'BV-CT-COTECCONS-2026-A1',
-  },
-  {
-    id: 'CF-02',
-    targetEntity: 'TECHNICAL_SPECS',
-    fieldKey: 'customFields.woodMoisturePercent',
-    label: 'Độ ẩm gỗ tiêu chuẩn trước khi sấy (%)',
-    dataType: 'NUMBER',
-    required: true,
-    ginIndexed: true,
-    sampleValue: '≤ 12%',
-  },
-  {
-    id: 'CF-03',
-    targetEntity: 'TECHNICAL_SPECS',
-    fieldKey: 'customFields.welderCertAws',
-    label: 'Chứng chỉ thợ hàn kết cấu chịu lực (AWS / ASME)',
-    dataType: 'SELECT',
-    required: false,
-    ginIndexed: true,
-    sampleValue: 'AWS D1.1 3G / 6G',
-  },
-  {
-    id: 'CF-04',
-    targetEntity: 'CUSTOMER',
-    fieldKey: 'customFields.siteCraneCapacityTons',
-    label: 'Tải trọng cẩu hạ hàng tối đa tại công trường (Tấn)',
-    dataType: 'NUMBER',
-    required: false,
-    ginIndexed: true,
-    sampleValue: '25 Tấn',
-  },
-  {
-    id: 'CF-05',
-    targetEntity: 'MASTER_ITEM',
-    fieldKey: 'customFields.millOrigin',
-    label: 'Nhà máy cán luyện phôi gốc (Mill Origin)',
-    dataType: 'TEXT',
-    required: true,
-    ginIndexed: true,
-    sampleValue: 'Hòa Phát Dung Quất / Formosa / Nippon Steel',
-  },
-];
+
 
 export default function CustomFieldsSettingPage() {
   const [activeTab, setActiveTab] = useState<'DOC_TEMPLATES' | 'CUSTOM_FIELDS'>('DOC_TEMPLATES');
-  const [fields, setFields] = useState<CustomFieldItem[]>(INITIAL_CUSTOM_FIELDS);
+  const [fields, setFields] = usePgDataset<CustomFieldItem>('SETTINGS_CUSTOM_FIELDS_CUSTOM_FIELDS');
 
   // Document Template Designer State (Module 11 - Trang 11)
   const [docType, setDocType] = useState<

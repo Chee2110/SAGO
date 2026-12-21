@@ -1,4 +1,5 @@
 "use client";
+import { usePgDataset } from '@/lib/usePgDataset';
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -31,39 +32,10 @@ interface PodRecord {
   note: string;
 }
 
-const INITIAL_PODS: PodRecord[] = [
-  {
-    id: "pod-1",
-    podNo: "ePOD-2026-0912",
-    tripNo: "TRIP-2026-0811",
-    doNo: "DO-2026-0508",
-    customer: "Tập đoàn Xây dựng Hòa Bình — Công trường VSIP 2",
-    receiverName: "KS. Chỉ huy trưởng Vũ Hoàng Sơn",
-    otpCode: "884-920 (Đã xác thực SMS)",
-    gpsCoord: "11.0452° N, 106.6814° E (Cách công trường 8m)",
-    signedAt: "10:15 28/03/2026",
-    photoCount: 4,
-    status: "VERIFIED_OTP",
-    note: "Đã cẩu hạ 28.4 tấn kết cấu thép dầm I300 nguyên đai kiện, chữ ký số hợp lệ.",
-  },
-  {
-    id: "pod-2",
-    podNo: "ePOD-2026-0909",
-    tripNo: "TRIP-2026-0809",
-    doNo: "DO-2026-0502",
-    customer: "Công ty Cơ điện Lạnh REE",
-    receiverName: "Thủ kho công trường Đỗ Văn Nam",
-    otpCode: "512-304 (Đã xác thực Zalo ZNS)",
-    gpsCoord: "10.8124° N, 106.6219° E",
-    signedAt: "09:40 28/03/2026",
-    photoCount: 3,
-    status: "VERIFIED_OTP",
-    note: "Giao đủ 15 vỏ tủ điện chống cháy, đã thu hộ COD 18,500,000 ₫.",
-  },
-];
+
 
 export default function ElectronicPodRepositoryPage() {
-  const [pods, setPods] = useState<PodRecord[]>(INITIAL_PODS);
+  const [pods, setPods] = usePgDataset<PodRecord>('TRIPS_POD_PODS');
 
   const handleSimulateNewPod = async () => {
     const created: PodRecord = {
