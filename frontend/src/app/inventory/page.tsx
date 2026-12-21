@@ -1,5 +1,6 @@
 'use client';
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '../../lib/api';
@@ -109,6 +110,23 @@ export default function InventoryWmsPage() {
 
   return (
     <div className="p-4 space-y-3.5 max-w-[1650px] mx-auto">
+      <SectionQuickNav
+        items={[
+          { label: 'Tổng quan kho', href: '/inventory' },
+          { label: 'Tồn kho', href: '/inventory/stock' },
+          { label: 'Nhập kho', href: '/inventory/inbound' },
+          { label: 'Xuất kho', href: '/inventory/outbound' },
+          { label: 'Kiểm kê', href: '/inventory/stocktaking' },
+          { label: 'Chuyển kho', href: '/inventory/transfers' },
+          { label: 'Vị trí kệ', href: '/inventory/slotting' },
+          { label: 'Cắt dư', href: '/inventory/off-cuts' },
+          { label: 'Chi phí kho', href: '/inventory/costs' },
+          { label: 'Dự báo AI', href: '/inventory/forecast-ai' },
+          { label: 'Quét mã QR', href: '/pda/scan' },
+          { label: 'Nhập QR', href: '/pda/inbound' },
+          { label: 'Lấy hàng QR', href: '/pda/pick' },
+        ]}
+      />
       {/* 1. 4 Ô KPI TỔNG QUAN NGANG (Chuẩn NKNamKhanh & AnPhuCRM) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white px-4 py-3 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between">

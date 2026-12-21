@@ -1,6 +1,7 @@
 'use client';
 import { usePgDataset } from '@/lib/usePgDataset';
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
@@ -105,6 +106,12 @@ export default function FinancePage() {
 
   return (
     <div className="p-5 md:p-6 max-w-7xl mx-auto space-y-5 font-sans animate-fade-in">
+      <SectionQuickNav
+        items={[
+          { label: 'Thu chi & Công nợ', href: '/finance' },
+          { label: 'Tạm ứng vốn (SCF)', href: '/finance/scf' },
+        ]}
+      />
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

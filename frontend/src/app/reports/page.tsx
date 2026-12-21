@@ -1,5 +1,6 @@
 'use client';
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
@@ -80,6 +81,15 @@ export default function ReportsBiPage() {
 
   return (
     <div className="p-5 md:p-6 max-w-7xl mx-auto space-y-5 font-sans animate-fade-in">
+      <SectionQuickNav
+        items={[
+          { label: 'Báo cáo chung', href: '/reports' },
+          { label: 'Báo cáo giao hàng', href: '/reports/logistics' },
+          { label: 'Báo cáo vận hành', href: '/reports/operations' },
+          { label: 'Báo cáo môi trường', href: '/analytics/esg' },
+          { label: 'Sơ đồ phòng ban', href: '/departments' },
+        ]}
+      />
       {/* Minimalist Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

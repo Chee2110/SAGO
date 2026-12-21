@@ -1,5 +1,6 @@
 'use client';
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
@@ -132,6 +133,19 @@ export default function MesDashboardPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-[1680px] mx-auto">
+      <SectionQuickNav
+        items={[
+          { label: 'Tổng quan xưởng', href: '/manufacturing' },
+          { label: 'Lệnh sản xuất', href: '/manufacturing/orders' },
+          { label: 'Lịch chạy máy', href: '/manufacturing/dispatcher' },
+          { label: 'Các bước gia công', href: '/manufacturing/routing' },
+          { label: 'Kế hoạch sản xuất', href: '/planning' },
+          { label: 'Màn hình thợ làm việc', href: '/shopfloor/terminal' },
+          { label: 'Lịch sử sửa bản vẽ', href: '/drawings/engineering-change' },
+          { label: 'Chất lượng (QC)', href: '/quality' },
+          { label: 'Bảo trì máy móc', href: '/maintenance' },
+        ]}
+      />
       {/* 1. HEADER */}
       <div className="sago-glass-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">

@@ -1,5 +1,6 @@
 'use client';
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '../../lib/api';
@@ -291,6 +292,14 @@ export default function SettingsOverviewPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-[1680px] mx-auto">
+      <SectionQuickNav
+        items={[
+          { label: 'Tất cả cài đặt', href: '/settings' },
+          { label: 'Tài khoản & phân quyền', href: '/settings/users' },
+          { label: 'Hồ sơ của tôi', href: '/profile' },
+          { label: 'Lịch sử thao tác', href: '/settings/audit-logs' },
+        ]}
+      />
       {savedBanner && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5">
           <CheckCircle2 className="w-5 h-5 text-emerald-400" />

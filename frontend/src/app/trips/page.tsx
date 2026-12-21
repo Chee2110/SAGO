@@ -1,5 +1,6 @@
 "use client";
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -89,6 +90,18 @@ export default function TripsHubPage() {
 
   return (
     <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
+      <SectionQuickNav
+        items={[
+          { label: 'Danh sách chuyến xe', href: '/trips' },
+          { label: 'Tạo chuyến mới', href: '/trips/create' },
+          { label: 'Theo dõi vị trí xe', href: '/trips/map-tracking' },
+          { label: 'Xác nhận giao hàng', href: '/trips/pod' },
+          { label: 'Tính cước xe', href: '/trips/reconciliation' },
+          { label: 'Xe tải', href: '/fleet/vehicles' },
+          { label: 'Tài xế', href: '/fleet/drivers' },
+          { label: 'Bảng giá cước', href: '/fleet/tariffs' },
+        ]}
+      />
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

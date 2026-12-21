@@ -1,5 +1,6 @@
 "use client";
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -137,6 +138,16 @@ export default function QualityHubPage() {
 
   return (
     <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
+      <SectionQuickNav
+        items={[
+          { label: 'Kiểm tra chất lượng', href: '/quality' },
+          { label: 'Chứng nhận CO/CQ', href: '/quality/co-cq' },
+          { label: 'Hàng lỗi', href: '/quality/defects' },
+          { label: 'Báo cáo chất lượng', href: '/quality/reports' },
+          { label: 'Bảo trì máy móc', href: '/maintenance' },
+          { label: 'Lịch sử sửa bản vẽ', href: '/drawings/engineering-change' },
+        ]}
+      />
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

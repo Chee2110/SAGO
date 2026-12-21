@@ -1,5 +1,6 @@
 "use client";
 
+import SectionQuickNav from '@/components/SectionQuickNav';
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -106,6 +107,17 @@ export default function ProcurementRequestsPage() {
 
   return (
     <div className="p-6 max-w-[1680px] mx-auto space-y-6 pb-12">
+      <SectionQuickNav
+        items={[
+          { label: 'Phiếu đề nghị mua', href: '/procurement/requests' },
+          { label: 'Đơn đặt mua (PO)', href: '/procurement/orders' },
+          { label: 'Hợp đồng mua', href: '/procurement/contracts' },
+          { label: 'Kiểm tra hóa đơn', href: '/procurement/ocr-matching' },
+          { label: 'Nhà cung cấp', href: '/srm/suppliers' },
+          { label: 'Hỏi giá / Đấu thầu', href: '/srm/rfq' },
+          { label: 'Trang nhà cung cấp', href: '/portal/vendor' },
+        ]}
+      />
       {/* Header */}
       <div className="sago-glass-panel p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
