@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Boxes, ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 
 const BOSOL_UI_URL = process.env.NEXT_PUBLIC_BOSOL_UI_URL || 'http://localhost:8001';
 
@@ -59,13 +58,6 @@ export default function DrawingsBosolWorkspacePage() {
         <span className="font-bold text-slate-700 whitespace-nowrap">
           BOSOL AI {online === true ? 'Online' : online === false ? 'Offline' : '...'}
         </span>
-        <Link
-          href="/drawings/upload"
-          className="px-2 py-0.5 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold inline-flex items-center gap-1 whitespace-nowrap transition"
-        >
-          <Boxes className="w-3 h-3" />
-          <span>Đối chiếu Kho SAGO</span>
-        </Link>
         <button
           type="button"
           onClick={() => {
